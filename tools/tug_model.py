@@ -21,6 +21,9 @@ import numpy as np
 from mathutils import Vector
 
 QUICK = "--quick" in sys.argv
+# --steam: Henrik's black steam tug (one steam funnel) instead of the modern motor tug
+STEAM = "--steam" in sys.argv
+NAME = "tug_steam" if STEAM else "tug"
 # a quick check writes elsewhere, so it never replaces the game's model
 OUT = Path(tempfile.gettempdir()) / "tug_quick" if QUICK else Path(__file__).resolve().parent.parent / "assets" / "models"
 SIZE = 1024 if QUICK else 4096  # colour picture; the others are half this
@@ -807,6 +810,28 @@ def stacks():
             streak((x, 8.4, side * 3.6), rng.uniform(0.8, 1.8), 0.08, 0.6)
 
 
+def steam_funnel():
+    """Henrik's steam tug: one tall funnel on the centre line in place of the
+    two exhaust stacks. Dark, with a red band and steel bands, as on an old
+    steam tug, with a cowl on top."""
+    cx, base, top = 0.6, 6.3, 13.6
+    plan = lambda a, b: [(cx + a, b), (cx + a, -b), (cx - a, -b), (cx - a, b)]
+    prism(plan(1.15, 1.0), plan(1.1, 0.95), base, 8.6, "soot", 0.2)
+    prism(plan(1.1, 0.95), plan(1.0, 0.85), 8.6, 10.2, "red", 0.2)
+    prism(plan(1.0, 0.85), plan(0.9, 0.8), 10.2, top - 0.6, "soot", 0.2)
+    prism(plan(0.9, 0.8), plan(0.8, 0.7), top - 0.6, top, "soot", 0.1)
+    for y in (8.6, 10.2, top - 0.6):
+        tube([V(x, y, z) for x, z in plan(1.12, 0.97)], 0.06, "steel", 8, True)
+    tube([V(x, top + 0.05, z) for x, z in plan(0.86, 0.76)], 0.07, "iron", 8, True)
+    cyl(V(cx, top, 0), V(cx, top + 1.0, 0), 0.4, "iron", seg=14, caps=False)
+    torus(V(cx, top + 1.0, 0), (0, 1, 0), 0.4, 0.05, "iron", 16, 6)
+    ladder((-0.1, 6.4, -1.0), (-0.05, 10.8, -1.1), (0, 0, -1), 0.4, 0.32, "steel")
+    for x in (0.1, 1.2):
+        streak((x, 8.7, 1.06), 1.4, 0.08, 0.6)
+        streak((x, 8.7, -1.06), 1.4, 0.08, 0.6)
+    streak((cx, base + 0.5, 1.2), 1.6, 0.3, 0.5, DIRT)
+
+
 def crane():
     cyl((7.2, 2.85, 4.9), (7.2, 3.0, 4.9), 0.78, "iron", seg=24, bevel=0.03)
     bolts((7.2, 3.0, 4.9), 0.68, 14, size=0.05)
@@ -1477,7 +1502,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     global group
     for part, where in ((hull, "low"), (fenders, "low"), (deckhouse, "low"), (wheelhouse, "top"), (mast, "top"),
-                        (stacks, "low"), (crane, "crane"), (deck_gear, "low")):
+                        (steam_funnel if STEAM else stacks, "low"), (crane, "crane"), (deck_gear, "low")):
         group = where
         part()
         print(part.__name__, "faces so far", len(FACES))
@@ -1485,8 +1510,8 @@ def main():
     unwrap(obj)
     print("unwrapped")
     setup_cycles()
-    textures(obj, "tug", SIZE, tug=True)
-    export(obj, "tug", [0.0] * len(GROUPS))
+    textures(obj, NAME, SIZE, tug=True)
+    export(obj, NAME, [0.0] * len(GROUPS))
 
 
 if __name__ == "__main__":

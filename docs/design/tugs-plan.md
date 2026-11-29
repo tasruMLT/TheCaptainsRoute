@@ -17,13 +17,16 @@
 
 | Step | Work | Who runs it | Done when |
 |---|---|---|---|
-| **T1. Steam variant** | Add a `--steam` option to `tools/tug_model.py`. In steam mode: one tall steam funnel in place of the two sooted stacks, and an output named `tug_steam` (`assets/models/tug_steam.bin` and its pictures). Hull colour is set to black in the ship data, not in the script. | Written here; run on the desktop with Blender | The desktop run writes `tug_steam.*`, and the funnel reads as steam in the 3D view |
-| **T2. Modern tug kept** | The default run keeps writing `tug.*`, unchanged, for the Dockyard tug | Desktop run, unchanged | `tug.*` is unchanged |
+| **T1. Steam variant (built)** | Add a `--steam` option to `tools/tug_model.py`. In steam mode: one tall steam funnel in place of the two sooted stacks, and an output named `tug_steam` (`assets/models/tug_steam.bin` and its pictures). Hull colour is set to black in the ship data, not in the script. | Built in Blender 5.3 in the session (bpy, installed outside the repo); the full-quality `tug_steam.*` is in assets/models. The side silhouette reads as a steam tug with one funnel. Paint colours are shown in the game. | Done (silhouette checked; colours to check in the game) |
+| **T2. Modern tug kept** | The default run keeps writing `tug.*`, unchanged, for the Dockyard tug | Unchanged | `tug.*` is unchanged (done) |
 | **T3. Model choice in the game** | `render3d.js` loads `tug_steam` for Henrik's tug and `tug` for the Dockyard tug, chosen by the ship's id, not its category | Written here | Each tug shows its own model |
 | **T4. Henrik's tug in the game** | A new ship entry for Henrik's tug (steam, black hull, not for sale in the Dockyard) | Written here | Henrik's tug appears in the story and is not sold |
 | **T5. Modern tug, a separate build** | If the modern tug needs changes beyond the existing design, they are made in a separate script, so the two tugs do not share edits | Decided later | Only if needed |
 
 ## Notes
+
+- **How the tug was built:** `tools/tug_model.py` runs in Blender 5.3 through a small launcher that loads `bpy` first (`bmesh` needs it). The default run reproduces the repo's `tug.bin` byte for byte in quick mode (8,200,284 bytes).
+- **Open placement question (T3, T4):** Henrik's tug in the catalogue would make it selectable in free play and visible in the Dockyard and leaderboard. Decision needed on whether it is story-only.
 
 - **No Blender here.** The geometry of the steam funnel is checked on your desktop (T1), not by reading the script.
 - **Premium rule.** The Dockyard tug stays a premium ship. Henrik's tug is part of the story, so it is not sold.
