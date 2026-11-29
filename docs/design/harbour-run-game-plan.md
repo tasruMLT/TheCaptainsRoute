@@ -112,7 +112,8 @@ Every question is answered in the game. Nothing stays open at the end.
 - The historical Knights galley appears in a dream of John's, not in the modern timeline. The dream keeps the historical scenery separate from the modern story, and needs no new mechanics.
 - The dream links to John's boyhood on the seawall: the ships that went past, and the question of where they went.
 - **Playable (decided):** the player takes the Knights galley in the dream, not just watches it.
-- **Open:** where it sits in the story (Chapter I, or a later chapter).
+- **Clues (decided):** each dream leaves a clue that makes the next mission easier and quicker to solve. A mission is always achievable without the clue.
+- **Open:** where it sits in the story (Chapter I, or a later chapter), and whether the three-episode structure stands.
 
 ## 4. Characters
 
