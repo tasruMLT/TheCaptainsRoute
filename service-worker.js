@@ -1,10 +1,11 @@
-const CACHE = "harbour-run-v128";
+const CACHE = "harbour-run-v129";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./game.js",
   "./captain.js",
+  "./physics.js",
   "./audio.js",
   "./crew.js",
   "./missions.js",

@@ -1,6 +1,6 @@
 // Shown in the Settings menu. Bump it with each release so players (and
 // bug reports) can tell which build is running.
-const GAME_VERSION = "2.135.1";
+const GAME_VERSION = "2.136.0";
 
 const canvas = document.getElementById("gameCanvas");
 if (!(canvas instanceof HTMLCanvasElement)) {
@@ -3462,24 +3462,7 @@ function normalizeAngle(a) {
 // bow until it gathers way. Only the tug (azimuth thrusters) and the vectored-
 // thrust craft turn noticeably from rest. The small craft still out-turn sea
 // creatures (1.8 rad/s) and underwater enemies (1.45 rad/s) once under way.
-const HELM = {
-  Sailing: { rudder: 0.24, lag: 0.24, wash: 0.08 },
-  Catamaran: { rudder: 0.3, lag: 0.3, wash: 0.08 },
-  Futuristic: { rudder: 0.15, lag: 0.18, wash: 0.3 }, // vectored thrust
-  Hydrofoil: { rudder: 0.3, lag: 0.36, wash: 0.07 },
-  Pirate: { rudder: 0.48, lag: 0.48, wash: 0.07 },
-  Carrack: { rudder: 0.55, lag: 0.68, wash: 0.25 }, // backed headsails help her round, even with no way on
-  Galley: { rudder: 0.3, lag: 0.4, wash: 0.6 }, // oars: turns almost on the spot
-  Assault: { rudder: 0.42, lag: 0.54, wash: 0.06 },
-  Cruise: { rudder: 0.6, lag: 0.78, wash: 0.08 }, // pod drives and bow thrusters
-  Cargo: { rudder: 0.78, lag: 0.96, wash: 0.05 },
-  Carrier: { rudder: 0.9, lag: 1.2, wash: 0.04 },
-  Tug: { rudder: 0.22, lag: 0.3, wash: 0.4 }, // azimuth thrusters: turns on the spot
-  Icebreaker: { rudder: 0.6, lag: 0.8, wash: 0.06 },
-  Tanker: { rudder: 0.9, lag: 1.25, wash: 0.04 },
-  GasTanker: { rudder: 0.85, lag: 1.2, wash: 0.04 },
-  WarTanker: { rudder: 0.82, lag: 1.15, wash: 0.05 }
-};
+const HELM = HarbourPhysics.HELM; // the hull table lives in physics.js
 // Large ships have a bow and a stern thruster, used in pairs so they never push
 // the ship from one end only: the steering keys turn the ship on the spot (bow
 // one way, stern the other), and Q / E (player 1) or [ / ] (player 2) slide it
@@ -3497,8 +3480,8 @@ function thrusterInput(slot) {
   const [port, starboard] = THRUSTER_KEYS[slot];
   return (keys.has(starboard) ? 1 : 0) - (keys.has(port) ? 1 : 0);
 }
-const ASTERN_STEERING = 0.5; // a rudder steers poorly going astern
-const TURN_SPEED_LOSS = 0.35; // share of speed lost per second in a full-rate turn
+const ASTERN_STEERING = HarbourPhysics.ASTERN_STEERING;
+const TURN_SPEED_LOSS = HarbourPhysics.TURN_SPEED_LOSS;
 
 function helmOf(ship) {
   return HELM[ship.type === "pirate" ? "Pirate" : ship.category] || HELM.Pirate;
@@ -3508,19 +3491,12 @@ function helmOf(ship) {
 // turn rate (yaw, rad/s); returns the turn rate. Used by applyMovement and by
 // the pirates' route planner, so their plans turn the way their ships do.
 function helmStep(h, ship, steer, throttle, speed, dt) {
-  const helm = helmOf(ship);
-  const quick = 1 - 0.3 * crewSkill(ship, "helm"); // a good helmsman answers sooner
-  h.rudder += clamp(steer - h.rudder, -dt / (helm.rudder * quick), dt / (helm.rudder * quick));
-  const flow = speed < 0
-    ? (speed / ship.maxSpeed) * ASTERN_STEERING
-    : Math.max(speed / ship.maxSpeed, helm.wash * Math.max(0, throttle));
-  h.yaw += (h.rudder * ship.turnRate * flow - h.yaw) * (1 - Math.exp(-dt / (helm.lag * quick)));
-  return h.yaw;
+  return HarbourPhysics.helmStep(h, helmOf(ship), ship.turnRate, ship.maxSpeed, steer, throttle, speed, dt, crewSkill(ship, "helm"));
 }
 
 // Share of speed kept after a step of turning at `yaw`.
 function turnSpeedKeep(ship, yaw, dt) {
-  return 1 - TURN_SPEED_LOSS * Math.min(1, Math.abs(yaw) / ship.turnRate) * dt;
+  return HarbourPhysics.turnSpeedKeep(ship.turnRate, yaw, dt);
 }
 
 // Berthed in a harbour a player's ship lies at anchor: the wind doesn't
