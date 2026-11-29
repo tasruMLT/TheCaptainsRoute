@@ -69,3 +69,18 @@ Note: these come from third-party copies of the IMO text. The official IMO text 
 - Skiff (pirates and the dark-route boat): no figures found yet. To be searched next.
 
 **What is still missing:** coaster and skiff figures (for M2.8 and the Skiff class), and the rudder and turn figures per hull class in the HELM table. The HELM table stays as it is, marked unsourced, until these are found.
+
+**Skiff class (pirate and dark-route boats): what the search found (M2.1, owner's decision 12)**
+
+No reliable specification for a pirate skiff was found: length, engine power and top speed are not published in the sources searched. The figures below are proxies from other small craft. They are not claimed as pirate skiff data.
+
+| Figure | Value | Source | Status |
+|---|---|---|---|
+| Engine power used by pirate groups | About 60 hp on seized boats (reported, not an agency figure) | [Ambrey, reported by Hellenic Shipping News](https://www.hellenicshippingnews.com/suspected-somali-pirates-seize-boat-off-horn-of-africa/) | Reported news figure; weak source |
+| Small 115 hp fibreglass boat, top speed | About 30 knots (dealer listing) | [Pirate Boats 21 listing](https://hamble.boatshed.com/pirate_boats_21-boat-271301.html) | Dealer listing; approximate |
+| 115 hp outboard on a small patrol hull | About 30 knots, range up to 320 nm | [Swiftships S3-HP2](https://swiftships.com/wp-content/uploads/2025/12/SS_Slick_S3-HP2.pdf) | Manufacturer; not a pirate boat |
+| Single 115 hp review, one hull | About 20 knots cruise, about 35 knots top | [Yamaha F115XB review](https://www.tradeaboat.com.au/news-reviews/8283-review-yamaha-f115xb-outboard) | One review; one hull |
+| Emergency stop and turning-circle method | Method only, no numbers | [UK government trial forms](https://www.contractsfinder.service.gov.uk/Notice/Attachment/78afa3f8-db15-42a2-9aa9-321ccbbc5ce9) | Method; no figures |
+| Skiff speed in one EU NAVFOR-reported approach | About 15 knots (shipping-industry source, not agency) | [Marine Link / shipping-industry report](https://www.marinelink.com/news/destroys-suspect-navfor333627) | Weak source |
+
+**Recommended next step for the Skiff class:** the NATO Shipping Centre identification guide for dhows, skiffs and whalers, which may give dimensions. The search didn't reach its contents. Until then, the Skiff class values stay marked (T).
