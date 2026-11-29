@@ -79,7 +79,7 @@ No marine adviser is available (decision 6). The figures are therefore checked a
 |---|---|---|
 | **M2.1 Audit** | Read the existing helm values against sources; write the table of figures and sources | The table exists and each value is either sourced or marked (T) |
 | **M2.2 Move** | Pure physics moved to `physics.js`, game unchanged | The game plays the same, and the existing unit checks still pass |
-| **M2.3 Tug and barge** | Draught and load on the barge; tow pull | Tug and barge pass their test rows |
+| **M2.3 Tug and barge** | Load and tow pull as tested functions (done, figures marked T); the barge ship, its model and its wiring into the game (not yet: needs the barge model from Blender and the sourced figures) | Load and tow rules pass their tests (done). Tug and barge pass their test rows (pending) |
 | **M2.4 Dark-route boat and launch** | Fast craft and launch classes | Both pass their rows |
 | **M2.5 Tide and grounding** | Current, depth from the chart, grounding damage | Tide set and grounding rows pass |
 | **M2.6 Captain skill** | Helm skill changes response only | A skilled and an unskilled captain differ in the response row |

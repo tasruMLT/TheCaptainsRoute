@@ -53,7 +53,51 @@ function turnSpeedKeep(turnRate, yaw, dt) {
   return 1 - TURN_SPEED_LOSS * Math.min(1, Math.abs(yaw) / turnRate) * dt;
 }
 
-const api = { HELM, ASTERN_STEERING, TURN_SPEED_LOSS, helmStep, turnSpeedKeep };
+// ---- Load and tow (milestone 2.3). Placeholder figures (T), to be sourced
+// (see docs/design/milestone2-audit.md). load is the share of the hull's
+// cargo capacity carried, 0 (empty) .. 1 (full).
+
+// A loaded hull sits lower in the water: it answers the rudder more slowly,
+// builds a turn more slowly, and turns less sharply at full rudder.
+const LOAD_RUDDER = 0.6; // (T) extra rudder time at full load, as a share
+const LOAD_LAG = 0.8; // (T) extra turn build-up time at full load, as a share
+const LOAD_TURN = 0.35; // (T) turn rate lost at full load, as a share
+
+function clamp01(value) {
+  return clampValue(Number(value) || 0, 0, 1);
+}
+
+// The hull class's helm figures, adjusted for the load carried.
+function loadedHelm(helm, load) {
+  const share = clamp01(load);
+  return {
+    rudder: helm.rudder * (1 + LOAD_RUDDER * share),
+    lag: helm.lag * (1 + LOAD_LAG * share),
+    wash: helm.wash
+  };
+}
+
+// The turn rate at full rudder and top speed, adjusted for the load carried.
+function loadedTurnRate(turnRate, load) {
+  return turnRate * (1 - LOAD_TURN * clamp01(load));
+}
+
+// A tug holds a tow by its bollard pull (the steady pull it can make on a
+// rope, in the game's force units). A hull moving through water meets a drag
+// that grows with the square of its speed: drag = k * v^2. So the tow can be
+// held up to the speed where drag equals the pull: v = sqrt(pull / k).
+// `drag` is k: the tow's resistance per unit of speed squared (T).
+function towSpeedLimit(bollardPull, drag) {
+  if (!(bollardPull > 0) || !(drag > 0)) return 0;
+  return Math.sqrt(bollardPull / drag);
+}
+
+// Whether the tug can hold the tow at this speed.
+function towHolds(bollardPull, drag, speed) {
+  return drag * speed * speed <= bollardPull;
+}
+
+const api = { HELM, ASTERN_STEERING, TURN_SPEED_LOSS, helmStep, turnSpeedKeep, LOAD_RUDDER, LOAD_LAG, LOAD_TURN, loadedHelm, loadedTurnRate, towSpeedLimit, towHolds };
 root.HarbourPhysics = api;
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

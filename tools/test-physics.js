@@ -118,4 +118,38 @@ test("speed is lost in a turn, never gained, and by more the harder the turn", (
   assert.equal(P.turnSpeedKeep(1.5, 0, dt), 1, "no turn, no loss");
 });
 
+test("a loaded hull answers the rudder and builds a turn more slowly", () => {
+  const empty = P.loadedHelm(P.HELM.Cargo, 0);
+  const full = P.loadedHelm(P.HELM.Cargo, 1);
+  assert.deepEqual(empty, P.HELM.Cargo, "empty: unchanged");
+  assert.ok(full.rudder > empty.rudder && full.lag > empty.lag, "full: slower");
+  assert.equal(full.wash, P.HELM.Cargo.wash);
+});
+
+test("a loaded hull turns less sharply at full rudder", () => {
+  assert.equal(P.loadedTurnRate(1.5, 0), 1.5);
+  assert.ok(P.loadedTurnRate(1.5, 1) < 1.5);
+  assert.ok(P.loadedTurnRate(1.5, 0.5) < P.loadedTurnRate(1.5, 0.2), "more load, less turn");
+});
+
+test("load is clamped to 0..1", () => {
+  assert.deepEqual(P.loadedHelm(P.HELM.Tug, -5), P.HELM.Tug);
+  assert.deepEqual(P.loadedHelm(P.HELM.Tug, 9), P.loadedHelm(P.HELM.Tug, 1));
+  assert.equal(P.loadedTurnRate(2, 9), P.loadedTurnRate(2, 1));
+});
+
+test("the tow speed limit grows with the square root of the pull, falls with drag", () => {
+  const base = P.towSpeedLimit(4, 0.01);
+  assert.ok(Math.abs(P.towSpeedLimit(16, 0.01) - 2 * base) < 1e-9, "four times the pull, twice the speed");
+  assert.ok(P.towSpeedLimit(4, 0.04) < base, "more drag, slower");
+  assert.equal(P.towSpeedLimit(0, 0.01), 0, "no pull, no tow");
+  assert.equal(P.towSpeedLimit(4, 0), 0, "no drag figure, no answer");
+});
+
+test("the tug holds the tow exactly up to its limit", () => {
+  const limit = P.towSpeedLimit(4, 0.01);
+  assert.equal(P.towHolds(4, 0.01, limit * 0.99), true);
+  assert.equal(P.towHolds(4, 0.01, limit * 1.01), false);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ", some FAILED" : ""}`);
