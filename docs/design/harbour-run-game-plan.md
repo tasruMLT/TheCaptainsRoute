@@ -224,5 +224,13 @@ This is a must, not a polish step.
 | 8 | Money | **Two pots.** The company's coin pays crews, costs and fines. John's House fund is his own, for the house; he pays himself into it from the company coin and business costs never touch it. |
 | 9 | Who is hurt, who is liable | Crew are hurt at sea, never John. Captains can be caught with illicit cargo, and when they are, John is the one in hot water: his operator licence is at risk, along with the company's money, his freedom and Anna's trust. John is liable for every run, whoever was at the helm.
 | 10 | Models | Built with Blender, as the tug and cruise ship were (`blender -b --factory-startup -P tools/<script>.py`). Blender is not installed in the cloud session, so the owner runs the scripts on the desktop; new scripts are written here but cannot be run or checked here. |
+| 11 | Web searches | **Granted** for published manoeuvring figures (tug, small coaster, fast craft) and the IMO standards. Sources are written into the audit. |
+| 12 | Pirate and dark-route boat class | **Skiff** class for both. |
+| 13 | Coaster | **Moved out of Milestone 2** into Chapter III's milestone. |
+| 14 | Cargo shifting in a seaway | **Deferred to Chapter III.** |
+| 15 | Henrik's steam tug | **Story-only**: not sold, not in free play. |
+| 16 | Capsize | **Approved**: a hit may capsize a vessel (physics). |
+| 17 | Knights dream clue | **Pencilled chart** of the grey ship's channel. |
+| 18 | Existing objects | **Do not spend time enhancing existing objects** graphically. New objects only. |
 
 **Risk recorded from decision 6:** without an adviser, the physics figures are not independently checked. Mitigation: each vessel class is built from published figures with the source noted in the repo, and the physics milestone includes a test sheet that anyone can read. Accuracy is a known limit, and the plan says so openly rather than claiming it is verified.
