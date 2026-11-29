@@ -87,6 +87,12 @@ Every question is answered in the game. Nothing stays open at the end.
 
 *Approved by the owner. The mission map that carries them is in missions-and-branches.md.*
 
+### The cruise liner (decided)
+
+- The cruise liner is the public face of the buyer's company: a passenger business that is the cover for the shell company. It is a ship in the story's missions, owned by that front.
+- It is also a ship in free play, which stays separate from the missions (see the purse rule in the code).
+- Its role is revealed through the story, leading to the warehouse company's owner in Chapter VI.
+
 ### Presentation rules
 
 - **The story is told in the 3D scenes.** Characters speak in the 3D world, and the game does not rely on text panels to carry the story.
