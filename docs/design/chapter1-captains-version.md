@@ -225,8 +225,8 @@
 - **Truck:** now a cold open the player watches, not a playable drive. Needs your confirmation.
 - **Kovacs:** paperwork and the radio, never a playable captain in Chapter I.
 
-## Open for your approval
+## Decisions
 
-1. **The truck** is a cold open in Chapter I, not a drive.
-2. **The player captains:** Henrik for the first tow, Vespera for the first dark run, and in multiplayer Henrik is Player 1 and Vespera is Player 2.
-3. **The first tow** is played with the captain's steering and no radio orders, because the player is the captain.
+1. **The truck:** open. Shown as a cold open (watched, not driven). Awaiting your confirmation.
+2. **The player captains:** approved. Henrik for the first tow, Vespera for the first dark run; in multiplayer Henrik is Player 1 and Vespera is Player 2.
+3. **The first tow:** approved. The captain steers, with no radio orders.
