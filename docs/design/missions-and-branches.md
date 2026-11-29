@@ -108,15 +108,17 @@
 
 The story is the same for one player or two. Multiplayer adds **mission variants**, not new story. Each shared mission has a solo version and a two-player version. Every answer in this document still applies.
 
-**Roles (proposed, for you to confirm)**
-- **Player 1 is John:** ashore, gives the orders, keeps the books, pays the bank, decides the House fund.
-- **Player 2 is a captain at sea:** steers the vessel. Player 2 can also be a second captain on a second vessel.
+**Roles (decided)**
+- **Both players are captains of vessels.** This is the main hook: the captains steer, and the sea is where the game is played.
+- **John is in the background.** He is the operator behind the captains. His prompts and decisions that affect him (the bank, the licence, the House fund, the harbour office, the hearing) appear on **Player 1's screen**.
+- **Player 2's screen** shows the captain's world at sea and the orders the two captains share. John's personal prompts do not appear there.
+- **Solo:** one player is a captain and receives John's prompts as they would on Player 1's screen.
 
 **Two-player mission variants**
-- **Tug pull (legit or dark):** one player's tug pulls a stranded ship out of the harbour; the other player's captain guides the channel.
-- **Chase at sea (illicit):** a dark run is chased by the harbour launch. One captain runs, the other covers the route by radio and gives the timing. The chase is shown with no violence.
-- **Assist (illicit, known to both):** one captain helps the other reach the goal, for example by shadowing the launch or taking the other's cargo, knowing it is illicit. Both players share the exposure.
-- **Sanctions cargo (III.4):** one player finds the crates; the other decides what to tell the merchant.
+- **Tug pull (legit or dark):** Player 1's tug pulls a stranded ship out of the harbour; Player 2's captain guides the channel.
+- **Chase at sea (illicit):** a dark run is chased by the harbour launch. Player 1 runs the cargo; Player 2 covers the route by radio and gives the timing. The chase is shown with no violence.
+- **Assist (illicit, known to both):** one captain helps the other reach the goal, for example by shadowing the launch or taking the other's cargo, knowing it is illicit. Both captains share the exposure, and John's prompt about the liability appears on Player 1's screen.
+- **Sanctions cargo (III.4):** Kovacs or Lee spots the crates; the captain who finds them decides what to tell the merchant, and John's prompt on the liability appears on Player 1's screen.
 
 **Rule:** a multiplayer mission still answers its mysteries and still leads to the same next node. Only who does what changes.
 
@@ -124,6 +126,6 @@ The story is the same for one player or two. Multiplayer adds **mission variants
 
 ## Open for approval
 
-1. The roles in multiplayer: John as Player 1, a captain as Player 2.
+1. Confirm that John's prompts appear on Player 1's screen only (not Player 2's), and that a solo player sees them.
 2. The proposed answers to the mysteries (approved in the plan, see the mystery table).
 3. Whether III.4 (the sanctions cargo) sits in Chapter III as drawn here.

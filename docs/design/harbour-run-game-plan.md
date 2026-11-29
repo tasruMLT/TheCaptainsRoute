@@ -93,6 +93,7 @@ Every question is answered in the game. Nothing stays open at the end.
 - **Letters and messages are objects in the 3D world.** The bank letter is a paper John picks up and reads in the scene. A message is a phone John looks at in the cab. They are props, not text boxes.
 - **Every mystery is answered** in the chapter shown above. A question may be left for a later chapter, but never beyond the end of the game.
 - **One question per chapter at most open to the player at once.** Each chapter answers one, and opens no more than one new one.
+- **The captains are the hook.** In multiplayer, both players are captains of vessels. John is the background operator: his prompts and decisions that affect him appear on Player 1's screen.
 - **Multiplayer adds variants, not story.** The same mysteries, answers and endings apply whether one or two players play. See missions-and-branches.md.
 - **Sanctions cargo (Chapter III):** a merchant's legitimate cargo can unknowingly carry sanctioned parts, with police waiting at the destination. The company is liable whoever was at the helm.
 
