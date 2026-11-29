@@ -107,6 +107,12 @@ Every question is answered in the game. Nothing stays open at the end.
 - **No deaths, even here:** the danger is shown through threats, warnings, a damaged business and an uncomfortable visit, not a death. The rating (PEGI 8) and the no-deaths rule still hold.
 - **How the threat arrives (decided):** a letter, a text message on John's mobile, or a verbal warning. No visits, no injuries to anyone close to John, and no violence on screen.
 
+### The Knights galley: a dream sequence (proposed)
+
+- The historical Knights galley is shown in a dream of John's, not in the modern timeline. The dream keeps the historical scenery separate from the modern story, and needs no new mechanics.
+- The dream links to John's boyhood on the seawall: the ships that went past, and the question of where they went.
+- **Open:** where it sits in the story (Chapter I cold open, or a later chapter), and whether it is watched or played.
+
 ## 4. Characters
 
 | Character | Role | Arc |

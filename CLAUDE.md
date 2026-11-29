@@ -55,7 +55,7 @@ Harbour Run is rated 8+ (PEGI 8). Every change, story line, scene, text and asse
 
 - **No deaths.** Serious harm costs money, time, licence and relationships. Nobody dies on screen or in the story.
 - **No gore or blood.** Injuries are shown calmly (a hand on a shoulder, someone helped to sit).
-- **Violence:** none on screen. Crew can be hurt in an accident at sea; nobody is attacked or beaten.
+- **Violence:** weapon fire at vessels is allowed (rockets and missiles from pirate skiffs), and a hit may capsize or sink a ship. No person is shown being hit, hurt or killed by a weapon, and nobody is shown being beaten. Crew can be hurt in an accident at sea, shown calmly.
 - **Threats** reach John only as a letter, a text message on his mobile or a verbal warning. No visits, no injuries to people close to him.
 - **Crime** is shown through its business and its consequences (paperwork, cargo, licence, bank, hearings), never glamorised.
 - **No drugs, no sexual content, no strong language** in the story, dialogue or text.
