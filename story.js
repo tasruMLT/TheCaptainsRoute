@@ -18,11 +18,11 @@
         { t: 60, pos: [22, 9, -40], look: [0, 3, 0] }
       ],
       lines: [
-        { t: 4, who: "Radio", text: "...fog clearing by morning, light winds from the south-west..." },
-        { t: 14, who: "Marco", text: "Next year they'll have one that fits in your pocket and talks back." },
-        { t: 22, who: "John", text: "Ships don't talk. They go places." },
-        { t: 28, who: "Marco", text: "And where would you go?" },
-        { t: 36, who: "John", text: "Wherever the curve of the sea ends." }
+        { t: 4, who: "Radio", file: "seawall-radio", text: "...fog clearing by morning, light winds from the south-west..." },
+        { t: 14, who: "Marco", file: "seawall-marco-1", text: "Next year they'll have one that fits in your pocket and talks back." },
+        { t: 22, who: "John", file: "seawall-john-1", text: "Ships don't talk. They go places." },
+        { t: 28, who: "Marco", file: "seawall-marco-2", text: "And where would you go?" },
+        { t: 36, who: "John", file: "seawall-john-2", text: "Wherever the curve of the sea ends." }
       ],
       cues: [{ t: 45, sound: "horn" }]
     },
@@ -59,19 +59,15 @@
     let time = 0;
     let finished = list.length === 0;
     let cuesNow = []; // the cues crossed by the last update
+    let voicesNow = []; // the spoken lines started by the last update
 
     function current() {
       return list[index] || null;
     }
 
-    // The lines spoken so far in this scene, the latest last (for the subtitles).
-    function spoken(scene, t) {
-      return scene.lines.filter((line) => line.t <= t).slice(-3);
-    }
-
     function state() {
       const scene = current();
-      if (!scene) return { done: true, scene: null, time, camera: null, subtitles: [], cues: [] };
+      if (!scene) return { done: true, scene: null, time, camera: null, cues: [], voices: [] };
       return {
         done: false,
         sceneId: scene.id,
@@ -79,14 +75,15 @@
         time,
         seconds: scene.seconds,
         camera: cameraAt(scene, time),
-        subtitles: spoken(scene, time),
-        cues: cuesNow
+        cues: cuesNow,
+        voices: voicesNow
       };
     }
 
     // Moves the story on by `dt` seconds. A scene ends when its time runs out.
     function update(dt) {
       cuesNow = [];
+      voicesNow = [];
       if (finished) return state();
       const step = Math.max(0, Number(dt) || 0);
       let from = time;
@@ -96,6 +93,9 @@
         const to = Math.min(scene.seconds, from + left);
         for (const cue of scene.cues) {
           if (cue.t > from && cue.t <= to) cuesNow.push(cue.sound);
+        }
+        for (const line of scene.lines) {
+          if (line.t > from && line.t <= to) voicesNow.push({ who: line.who, file: line.file });
         }
         if (from + left < scene.seconds) {
           time = from + left;
@@ -116,6 +116,7 @@
     // Skips to the end of the current scene (the player taps or presses a key).
     function skip() {
       cuesNow = [];
+      voicesNow = [];
       if (finished) return state();
       index += 1;
       time = 0;

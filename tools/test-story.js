@@ -16,19 +16,15 @@ test("the opening has the seawall scene then the title card", () => {
   assert.equal(scenes[1].title, "HARBOUR RUN");
 });
 
-test("lines appear at their times, in order, and the latest three show", () => {
+test("each line starts once, at its time, with its voice file", () => {
   const story = S.createStory();
-  assert.deepEqual(story.state().subtitles, []);
-  story.update(4.5);
-  assert.equal(story.state().subtitles.at(-1).who, "Radio");
-  story.update(10); // at about 14.5
-  assert.equal(story.state().subtitles.length, 2);
-  story.update(20); // at about 34.5: four lines heard, the latest three shown
-  const shown = story.state().subtitles;
-  assert.equal(shown.length, 3);
-  assert.equal(shown.at(-1).text, "And where would you go?");
-  story.update(3); // at about 37.5: the last line is heard
-  assert.equal(story.state().subtitles.at(-1).text, "Wherever the curve of the sea ends.");
+  const heard = [];
+  for (let i = 0; i < 60 * 60; i += 1) {
+    const s = story.update(1 / 60);
+    for (const v of s.voices) heard.push(v.file);
+    if (s.sceneId === "title") break;
+  }
+  assert.deepEqual(heard, ["seawall-radio", "seawall-marco-1", "seawall-john-1", "seawall-marco-2", "seawall-john-2"]);
 });
 
 test("the camera moves smoothly from its start to its end", () => {

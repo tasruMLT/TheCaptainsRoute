@@ -1,6 +1,6 @@
 // Shown in the Settings menu. Bump it with each release so players (and
 // bug reports) can tell which build is running.
-const GAME_VERSION = "2.140.2";
+const GAME_VERSION = "2.140.3";
 
 const canvas = document.getElementById("gameCanvas");
 if (!(canvas instanceof HTMLCanvasElement)) {
@@ -9540,6 +9540,16 @@ function leaveStory() {
   gameState = "menu";
 }
 
+function playStoryVoice(file) {
+  try {
+    const clip = new Audio(`assets/audio/story/${file}.ogg`);
+    clip.volume = clamp(soundLevel().volume, 0, 1);
+    clip.play().catch(() => {}); // a blocked or missing clip never stops the scene
+  } catch (e) {
+    // no audio in this browser: the scene plays on without it
+  }
+}
+
 function skipStoryScene() {
   if (game.story) game.story.skip();
 }
@@ -9556,6 +9566,8 @@ function drawStory() {
   const dt = Math.min(0.1, Math.max(0, (now - game.storyClock) / 1000));
   game.storyClock = now;
   const st = story.update(dt);
+  // each spoken line plays once, at its moment, at the sound level the player chose
+  for (const voice of st.voices) playStoryVoice(voice.file);
   if (story.done) {
     leaveStory();
     return;
