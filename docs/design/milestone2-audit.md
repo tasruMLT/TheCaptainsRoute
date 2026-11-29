@@ -84,3 +84,8 @@ No reliable specification for a pirate skiff was found: length, engine power and
 | Skiff speed in one EU NAVFOR-reported approach | About 15 knots (shipping-industry source, not agency) | [Marine Link / shipping-industry report](https://www.marinelink.com/news/destroys-suspect-navfor333627) | Weak source |
 
 **Recommended next step for the Skiff class:** the NATO Shipping Centre identification guide for dhows, skiffs and whalers, which may give dimensions. The search didn't reach its contents. Until then, the Skiff class values stay marked (T).
+
+**Skiff class: shape reference (owner's fallback, M2 decision 12)**
+
+- The NATO Shipping Centre identification guide could not be read: its archived host is blocked from this session. Its dimensions are therefore still unknown.
+- The owner's reference photo of an open, white skiff with a raised bow and a low, flat sheer is used for the boat's shape only. No people from the photo are to be used in the game. The photo gives no measurable length or engine power, so the Skiff class figures stay (T).
