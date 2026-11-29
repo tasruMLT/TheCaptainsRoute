@@ -1,6 +1,6 @@
 // Shown in the Settings menu. Bump it with each release so players (and
 // bug reports) can tell which build is running.
-const GAME_VERSION = "2.140.1";
+const GAME_VERSION = "2.140.2";
 
 const canvas = document.getElementById("gameCanvas");
 if (!(canvas instanceof HTMLCanvasElement)) {
@@ -9525,7 +9525,7 @@ function drawSettingsScreen() {
 }
 
 // ---- The Chapter I opening (story.js) is played over the sea. The 3D view draws
-// the scene (render3d.js renderStory); the subtitles and the title card are drawn
+// the scene (render3d.js renderStory); the title card is drawn
 // here on the 2D layer. Any tap or Space skips the scene; Esc or Back leaves.
 function openStory() {
   game.story = HarbourStory.createStory();
@@ -9574,19 +9574,6 @@ function drawStory() {
     ctx.font = "bold 72px Segoe UI";
     ctx.fillText(st.title, WIDTH / 2, HEIGHT / 2);
   }
-  const bandY = HEIGHT - 128;
-  ctx.fillStyle = "rgba(4, 13, 20, 0.7)";
-  ctx.fillRect(0, bandY, WIDTH, 128);
-  ctx.textAlign = "left";
-  ctx.font = "22px Segoe UI";
-  st.subtitles.forEach((line, i) => {
-    const y = bandY + 40 + i * 30;
-    ctx.fillStyle = "#ffd889";
-    ctx.fillText(`${line.who}:`, 40, y);
-    const offset = ctx.measureText(`${line.who}: `).width;
-    ctx.fillStyle = "#f4fbff";
-    ctx.fillText(line.text, 40 + offset, y);
-  });
   ctx.textAlign = "right";
   ctx.fillStyle = "#bfe6f5";
   ctx.font = "16px Segoe UI";
