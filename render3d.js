@@ -12240,6 +12240,11 @@ function warmUpSamples() {
 
 function renderFrame(dt) {
   ropeAir.time.value = performance.now() / 1000;
+  if (gameState === "story" && game.story) {
+    renderStory(dt);
+    measure();
+    return;
+  }
   ropeAir.wind.value = game.wind ? 0.5 + Math.min(1, Math.hypot(game.wind.x, game.wind.y) / 34) : 1;
   // The shop is the 3D dockyard; every other screen is the sea.
   if (gameState === "shop" && game.dock) {
@@ -15146,6 +15151,70 @@ function modelShapes(data) {
 // be hidden from inside it.
 let tugModel = null; // { parts, material }
 
+// ---- The story's opening (story.js): the seawall out in the sea, with the camera
+// on it. The ships are hidden while it plays and shown again after.
+let storyModel = null; // { parts, material }
+const STORY_AT = new THREE.Vector3(-5200, 0, 3400); // out at sea, away from both harbours
+const STORY_SCALE = 10; // model units to world units
+const storyRoot = new THREE.Group();
+storyRoot.position.copy(STORY_AT);
+storyRoot.scale.setScalar(STORY_SCALE);
+storyRoot.visible = false;
+scene.add(storyRoot);
+let storyBuilt = false;
+let storyHidden = [];
+
+async function loadStoryModel() {
+  storyModel = await loadModel("seawall");
+}
+
+function buildStory() {
+  if (!storyModel) return false;
+  const material = storyModel.material.clone();
+  for (const geometry of storyModel.parts) {
+    const part = mesh(geometry, material);
+    part.raycast = () => {};
+    storyRoot.add(part);
+  }
+  storyBuilt = true;
+  return true;
+}
+
+// Draws one frame of the opening: the camera follows the scene's path, the ships
+// are hidden, and the sea and sky are drawn as usual.
+function renderStory(dt) {
+  if (!storyBuilt) buildStory();
+  storyRoot.visible = true;
+  for (const o of shipObjects.values()) {
+    if (o.root.visible) {
+      o.root.visible = false;
+      storyHidden.push(o.root);
+    }
+  }
+  const story = game.story;
+  const state = story.state(); // the game advances the story (game.js drawStory)
+  if (state.camera) {
+    const p = state.camera.pos;
+    const l = state.camera.look;
+    camera.position.set(STORY_AT.x + p[0] * STORY_SCALE, p[1] * STORY_SCALE, STORY_AT.z + p[2] * STORY_SCALE);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(STORY_AT.x + l[0] * STORY_SCALE, l[1] * STORY_SCALE, STORY_AT.z + l[2] * STORY_SCALE);
+  }
+  water.material.uniforms.time.value += dt * 0.55;
+  driftClouds(skyDome, dt);
+  composer.passes[0].scene = scene;
+  composer.passes[0].camera = camera;
+  applyFogFor(camera);
+  composer.render(dt);
+}
+
+// Puts the ships back and hides the opening again (when the story ends or is left).
+function endStory() {
+  storyRoot.visible = false;
+  for (const root of storyHidden) root.visible = true;
+  storyHidden = [];
+}
+
 async function loadTugModel() {
   tugModel = await loadModel("tug");
   // anything already showing the plain tug is built again: ships at sea (as if
@@ -17327,6 +17396,7 @@ if (renderer) {
     view3d.project = project;
     view3d.shipTop = (ship) => shipObjects.get(ship)?.top ?? 40;
     view3d.setGraphicsMode = setGraphicsMode;
+    view3d.endStory = endStory;
     // A new round or level: no fading tsunami wave carried over (game.js resetSea).
     view3d.resetSea = () => {
       seaState.tsuAmp = 0;
@@ -17335,6 +17405,7 @@ if (renderer) {
     view3d.available = true;
     const models = Promise.all([
       loadTugModel().catch((err) => console.warn("[3D] Tug model not loaded, using the plain tug:", err)),
+      loadStoryModel().catch((err) => console.warn("[3D] Seawall model not loaded:", err)),
       loadDockModels().catch((err) => console.warn("[3D] Dockyard models not loaded, using the plain dockyard:", err)),
       loadCruiseModel().catch((err) => console.warn("[3D] Cruise liner model not loaded, using the plain one:", err))
     ]);

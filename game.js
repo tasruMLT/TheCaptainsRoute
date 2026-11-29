@@ -1,6 +1,6 @@
 // Shown in the Settings menu. Bump it with each release so players (and
 // bug reports) can tell which build is running.
-const GAME_VERSION = "2.139.0";
+const GAME_VERSION = "2.140.1";
 
 const canvas = document.getElementById("gameCanvas");
 if (!(canvas instanceof HTMLCanvasElement)) {
@@ -31,7 +31,7 @@ const WORLD_H = HEIGHT * WORLD_SCALE;
 // The 3D world view. render3d.js fills this in and sets active once WebGL is
 // running; until then (or if 3D can't start) the classic 2D drawing is used.
 // Either way this canvas still draws the HUD, menus and on-screen labels.
-const view3d = { shipTop: () => 40, active: false, split: false, available: false, render: null, project: null, setGraphicsMode: null, gpu: "", advancedCapable: false, quality: "" };
+const view3d = { shipTop: () => 40, active: false, split: false, available: false, render: null, project: null, setGraphicsMode: null, endStory: null, gpu: "", advancedCapable: false, quality: "" };
 const CAMERA_VIEWS = ["overview", "chase", "bridge"];
 const CAMERA_VIEW_NAMES = { overview: "Overview", chase: "Chase", bridge: "Bridge" };
 const GRAPHICS_MODES = ["auto", "advanced", "2d"];
@@ -2153,6 +2153,8 @@ const game = {
   uiMessageTtl: 0,
   settings: createDefaultSettings(),
   captain: null, // the captain's meters, ledger and save (captain.js), loaded at start
+  story: null, // the Chapter I opening being played (story.js), or null
+  storyClock: 0, // when the story last advanced (performance.now)
   captainResetAt: 0, // when "New captain" was first tapped: a second tap soon after erases the save
   keyRebindAction: null,
   // Premium packs this player may use right now: filled from Store purchases
@@ -8815,7 +8817,7 @@ function exitApp() {
 
 // The main menu's buttons: "Set Sail" in the middle (always first, so Enter
 // sets sail), then the plates along the top.
-const MENU_BAR = { y: 62, w: 186, h: 116, gap: 10 };
+const MENU_BAR = { y: 62, w: 150, h: 116, gap: 10 };
 const MENU_SAIL = { w: 460, h: 104, y: 462 };
 
 function getMenuButtons() {
@@ -8824,6 +8826,7 @@ function getMenuButtons() {
     { label: "Dockyard", icon: "crane", action: () => openShop("p1") },
     { label: "Ship Crew", icon: "cap", action: () => openCrewScreen("p1") },
     { label: "Leaderboard", icon: "trophy", action: () => { gameState = "leaderboard"; } },
+    { label: "Chapter I", icon: "ship", action: openStory },
     { label: "Settings", icon: "wheel", action: () => { gameState = "settings"; } },
     ...(IS_ANDROID_APP ? [{ label: "Exit", icon: "exit", action: exitApp }] : [])
   ];
@@ -9519,6 +9522,78 @@ function drawSettingsScreen() {
   ctx.fillStyle = "#ffd182";
   ctx.font = "17px Segoe UI";
   ctx.fillText(game.uiMessage || (TOUCH_UI ? "Tap a setting to change it" : "Click a key box, then press a key"), panelX + 24, panelY + panelH - 12);
+}
+
+// ---- The Chapter I opening (story.js) is played over the sea. The 3D view draws
+// the scene (render3d.js renderStory); the subtitles and the title card are drawn
+// here on the 2D layer. Any tap or Space skips the scene; Esc or Back leaves.
+function openStory() {
+  game.story = HarbourStory.createStory();
+  game.storyClock = performance.now();
+  gameState = "story";
+  clearUiRects();
+}
+
+function leaveStory() {
+  game.story = null;
+  if (view3d.endStory) view3d.endStory();
+  gameState = "menu";
+}
+
+function skipStoryScene() {
+  if (game.story) game.story.skip();
+}
+
+function handleStoryKey(code) {
+  if (code === "Escape") leaveStory();
+  else if (code === "Space" || code === "Enter") skipStoryScene();
+}
+
+function drawStory() {
+  const story = game.story;
+  if (!story) return;
+  const now = performance.now();
+  const dt = Math.min(0.1, Math.max(0, (now - game.storyClock) / 1000));
+  game.storyClock = now;
+  const st = story.update(dt);
+  if (story.done) {
+    leaveStory();
+    return;
+  }
+  clearUiRects();
+  // a tap anywhere skips the scene; the Back button is registered after, so it wins
+  registerUiRect(0, 0, WIDTH, HEIGHT, skipStoryScene);
+  ctx.save();
+  if (!view3d.active) {
+    ctx.fillStyle = "#06121b";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  }
+  if (st.title) {
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f4fbff";
+    ctx.font = "bold 72px Segoe UI";
+    ctx.fillText(st.title, WIDTH / 2, HEIGHT / 2);
+  }
+  const bandY = HEIGHT - 128;
+  ctx.fillStyle = "rgba(4, 13, 20, 0.7)";
+  ctx.fillRect(0, bandY, WIDTH, 128);
+  ctx.textAlign = "left";
+  ctx.font = "22px Segoe UI";
+  st.subtitles.forEach((line, i) => {
+    const y = bandY + 40 + i * 30;
+    ctx.fillStyle = "#ffd889";
+    ctx.fillText(`${line.who}:`, 40, y);
+    const offset = ctx.measureText(`${line.who}: `).width;
+    ctx.fillStyle = "#f4fbff";
+    ctx.fillText(line.text, 40 + offset, y);
+  });
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#bfe6f5";
+  ctx.font = "16px Segoe UI";
+  ctx.fillText(TOUCH_UI ? "Tap to skip" : "Space: skip   Esc: back", WIDTH - 24, 26);
+  // on touch screens the page's own Back button (touch controls) sends Esc, so only desktop draws one here
+  if (!TOUCH_UI) drawDockButton("Back", 20, 14, 120, 40, "rgba(24, 73, 97, 0.95)", "rgba(187, 230, 252, 0.5)", "#f3fbff", leaveStory);
+  ctx.restore();
 }
 
 function cycleCurrency() {
@@ -10678,6 +10753,7 @@ function render() {
   if (gameState === "premium") drawPremiumScreen();
   if (gameState === "crew") drawCrewScreen();
   if (gameState === "captain") drawCaptainScreen();
+  if (gameState === "story") drawStory();
   if (gameState === "ended") drawEndScreen();
   if (gameState === "arrival") drawArrival();
 }
@@ -11082,6 +11158,11 @@ function handleKeyDown(e) {
 
   if (gameState === "captain") {
     handleCaptainKey(e.code);
+    return;
+  }
+
+  if (gameState === "story") {
+    handleStoryKey(e.code);
     return;
   }
 
