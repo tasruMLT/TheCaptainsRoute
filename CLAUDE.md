@@ -48,3 +48,14 @@ tube or line. All the helpers are in `render3d.js`:
   solids and the hiding of parts around the helm.
 - A rope modelled in Blender (`tools/*.py`) needs the same twist.
 - Steel wire, chain, hoses and electric cables are not ropes.
+
+# Rating: 8+ (standing rule)
+
+Harbour Run is rated 8+ (PEGI 8). Every change, story line, scene, text and asset must keep to it. If a request would break it, say so and ask before building it.
+
+- **No deaths.** Serious harm costs money, time, licence and relationships. Nobody dies on screen or in the story.
+- **No gore or blood.** Injuries are shown calmly (a hand on a shoulder, someone helped to sit).
+- **Violence:** none on screen. Crew can be hurt in an accident at sea; nobody is attacked or beaten.
+- **Threats** reach John only as a letter, a text message on his mobile or a verbal warning. No visits, no injuries to people close to him.
+- **Crime** is shown through its business and its consequences (paperwork, cargo, licence, bank, hearings), never glamorised.
+- **No drugs, no sexual content, no strong language** in the story, dialogue or text.

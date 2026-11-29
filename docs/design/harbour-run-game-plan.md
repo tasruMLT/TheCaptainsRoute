@@ -24,6 +24,8 @@ John does not sail the ships. He is the prime operator: the strategist ashore wi
 - **Risk falls on John:** the crew are hurt at sea, but John carries the legal risk. If illicit cargo is caught, it is John's operator licence on the line, whoever was at the helm. A captain can be caught, and then John is pulled into the hearing, the bank and the harbour office.
 - **The truck is the exception:** Chapter I begins with John driving his own haulage truck, which teaches the physics and the feel before he becomes the operator.
 
+**Rating (standing rule):** Harbour Run is 8+ (PEGI 8). The full rule is in the repo's CLAUDE.md under "Rating: 8+". No deaths, no gore, no on-screen violence, threats only by letter, text or verbal warning, crime shown through its business and consequences, and no drugs, sexual content or strong language.
+
 ## 2. Design pillars
 
 1. **Every choice has a price on paper.** The ledger shows what each decision cost and earned, in plain figures.
