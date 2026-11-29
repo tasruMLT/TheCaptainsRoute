@@ -1,6 +1,6 @@
 // Shown in the Settings menu. Bump it with each release so players (and
 // bug reports) can tell which build is running.
-const GAME_VERSION = "2.137.0";
+const GAME_VERSION = "2.138.0";
 
 const canvas = document.getElementById("gameCanvas");
 if (!(canvas instanceof HTMLCanvasElement)) {
@@ -1109,7 +1109,7 @@ function iceAt(x, y) {
 // breakwaters, there is more pack ice at sea and the land is under snow.
 function isPolarRun() {
   const slots = mode === "local" ? ["p1", "p2"] : ["p1"];
-  return slots.some((slot) => getShipDefinition(getProfile(slot).selectedShip).category === "Icebreaker");
+  return slots.some((slot) => getShipDefinition(purseFor(getProfile(slot)).selectedShip).category === "Icebreaker");
 }
 
 // Fast ice around a harbour stops at its breakwaters: the basin inside and
@@ -1527,7 +1527,7 @@ function drawTugOffer() {
 // one's berth, at anchor with the lines fast, and keeps the points earned.
 function confirmShipChange() {
   const slot = game.midGameChange;
-  const profile = getProfile(slot);
+  const profile = purseFor(getProfile(slot));
   const shipDef = getShipDefinition(game.shipSelections[slot]);
   if (!isShipOwned(profile, shipDef)) {
     setUiMessage(`${profile.name} has not unlocked ${shipDef.name}`);
@@ -2306,6 +2306,31 @@ function getProfile(slot) {
   return game.profiles.slots[slot];
 }
 
+// Free play and the missions keep separate purses and inventories. purseFor
+// gives the purse of the voyage last chosen (game.voyage: null = free play):
+// its points, owned gadgets, owned ships and selected ship. The missions' purse
+// is saved as profile.missions; free play uses the profile itself. The shop,
+// repairs, ship choice and the points won in each mode all go through it.
+function purseFor(profile) {
+  if (!game.voyage) return profile;
+  const m = profile.missions || (profile.missions = { points: 0, owned: {}, ownedShips: {}, shopSpent: 0, shopEarned: 0, selectedShip: profile.selectedShip });
+  m.owned = m.owned || {};
+  m.ownedShips = m.ownedShips || {};
+  return {
+    get name() { return profile.name; },
+    get points() { return m.points; },
+    set points(v) { m.points = v; },
+    get shopSpent() { return m.shopSpent; },
+    set shopSpent(v) { m.shopSpent = v; },
+    get shopEarned() { return m.shopEarned; },
+    set shopEarned(v) { m.shopEarned = v; },
+    get selectedShip() { return m.selectedShip; },
+    set selectedShip(v) { m.selectedShip = v; },
+    owned: m.owned,
+    ownedShips: m.ownedShips
+  };
+}
+
 function getShipDefinition(id) {
   if (id === ORDER_GALLEY.id) return ORDER_GALLEY;
   return SHIP_CATALOG.find((ship) => ship.id === id) || SHIP_CATALOG[0];
@@ -2328,7 +2353,7 @@ function isShipOwned(profile, shipDef) {
 // A premium ship is only ever owned through its pack, so a stale pick (pack not bought,
 // store not confirmed, dev unlock switched off) never reaches the dock or a round.
 function usableShipId(slot) {
-  const profile = getProfile(slot);
+  const profile = purseFor(getProfile(slot));
   const def = getShipDefinition(profile.selectedShip);
   if (isShipOwned(profile, def)) return def.id;
   return slot === "p2" ? "cargoFreighter" : "cruiseLiner";
@@ -2383,7 +2408,7 @@ function confirmShipSelectionAndStart() {
   const p2Next = mode === "local" && game.shipSelectSlot === "p1" && !galley;
   const slots = mode === "local" && !p2Next && !galley ? ["p1", "p2"] : ["p1"];
   for (const slot of slots) {
-    const profile = getProfile(slot);
+    const profile = purseFor(getProfile(slot));
     const shipDef = getShipDefinition(game.shipSelections[slot]);
     if (!isShipOwned(profile, shipDef)) {
       if (shipDef.premiumPack && !game.entitlements[shipDef.premiumPack]) {
@@ -2404,7 +2429,7 @@ function confirmShipSelectionAndStart() {
   }
 
   for (const slot of slots) {
-    getProfile(slot).selectedShip = game.shipSelections[slot];
+    purseFor(getProfile(slot)).selectedShip = game.shipSelections[slot];
   }
   saveProfiles();
   resetGame();
@@ -2975,7 +3000,7 @@ function initRepairState(ship) {
 
 function attemptRepairForSlot(slot) {
   const ship = slot === "p1" ? game.player1 : game.player2;
-  const profile = getProfile(slot);
+  const profile = purseFor(getProfile(slot));
   if (!ship || !profile || !ship.isHuman) return;
   if (ship.capsized) {
     setUiMessage(`${profile.name} cannot repair a capsized ship`);
@@ -3137,9 +3162,9 @@ function resetGame() {
     applyShipDefinition(game.player2, secondRowsGalley(own) ? ORDER_GALLEY : getShipDefinition(usableShipId("p2")));
   }
 
-  applyGadgets(game.player1, getProfile("p1"), "p1");
+  applyGadgets(game.player1, purseFor(getProfile("p1")), "p1");
   if (game.player2) {
-    applyGadgets(game.player2, getProfile("p2"), "p2");
+    applyGadgets(game.player2, purseFor(getProfile("p2")), "p2");
   }
 
   initRepairState(game.player1);
@@ -3342,7 +3367,7 @@ function bankRunScore() {
     if (points <= 0) continue;
 
     const profile = getProfile(ship.playerSlot);
-    profile.points += points;
+    purseFor(profile).points += points;
     game.gamePoints[ship.playerSlot] += points;
     const key = profile.name;
     game.profiles.leaderboard[key] = (game.profiles.leaderboard[key] || 0) + points;
@@ -5881,7 +5906,7 @@ function commitRoundScores() {
     if (points <= 0) continue;
 
     const profile = getProfile(ship.playerSlot);
-    profile.points += points;
+    purseFor(profile).points += points;
     game.gamePoints[ship.playerSlot] += points;
     const key = profile.name;
     game.profiles.leaderboard[key] = (game.profiles.leaderboard[key] || 0) + points;
@@ -8111,7 +8136,7 @@ function clearLeaderboardScores() {
 }
 
 function clearPlayerPoints(slot) {
-  const profile = getProfile(slot);
+  const profile = purseFor(getProfile(slot));
   if (!profile) return;
   profile.points = 0;
   saveProfiles();
@@ -8121,7 +8146,7 @@ function clearPlayerPoints(slot) {
 function buySelectedItem() {
   const entries = getShopEntries();
   const item = entries[game.shopIndex];
-  const profile = getProfile(game.shopSlot);
+  const profile = purseFor(getProfile(game.shopSlot));
   if (!item) return;
   if (item.premiumPack && !game.entitlements[item.premiumPack]) {
     // Premium items are bought with the pack, never earned with points, and never go to the dock unowned.
@@ -8163,7 +8188,7 @@ function buySelectedItem() {
 function sellSelectedItem() {
   const entries = getShopEntries();
   const item = entries[game.shopIndex];
-  const profile = getProfile(game.shopSlot);
+  const profile = purseFor(getProfile(game.shopSlot));
   if (!item) return;
   if (item.premiumPack) {
     setUiMessage(`${item.name} cannot be sold`);
@@ -8505,14 +8530,14 @@ function drawHud() {
   ctx.fillText(`${mode === "single" ? "Single" : "Local"}  ${game.mission ? "Mission" : "Free Play"}`, 16, 29);
   ctx.fillText(`Time ${game.elapsed.toFixed(0)}s`, 178, 29);
   ctx.fillText(`Wind ${game.wind.x.toFixed(0)},${game.wind.y.toFixed(0)}`, 278, 29);
-  ctx.fillText(`P1 HP ${Math.ceil(game.player1 ? game.player1.hp : 0)} | Pts ${getProfile("p1").points}`, 16, 54);
+  ctx.fillText(`P1 HP ${Math.ceil(game.player1 ? game.player1.hp : 0)} | Pts ${purseFor(getProfile("p1")).points}`, 16, 54);
   if (mode === "local" && game.player2) {
-    ctx.fillText(`P2 HP ${Math.ceil(game.player2.hp)} | Pts ${getProfile("p2").points}`, 260, 54);
+    ctx.fillText(`P2 HP ${Math.ceil(game.player2.hp)} | Pts ${purseFor(getProfile("p2")).points}`, 260, 54);
   }
 
   const drawRepairWidget = (ship, slot, x, y, tint) => {
     if (!ship) return;
-    const profile = getProfile(slot);
+    const profile = purseFor(getProfile(slot));
     const damage = Math.max(0, ship.maxHull - ship.hp);
     const reserveLeft = Math.max(0, ship.repairReserve - ship.repairRecovered);
     const activePlan = ship.repairPlan;
@@ -9203,7 +9228,7 @@ function outlinedText(text, x, y) {
 
 function drawShopScreen() {
   const entries = getShopEntries();
-  const profile = getProfile(game.shopSlot);
+  const profile = purseFor(getProfile(game.shopSlot));
   const t = dockClock();
   const ready = t >= DOCK_CLIP_TIME;
   const iconAlpha = Math.min(1, Math.max(0, (t - DOCK_CLIP_TIME + 0.6) / 0.6));
@@ -9237,7 +9262,7 @@ function drawShopScreen() {
   ctx.textAlign = "right";
   ctx.font = "18px Segoe UI";
   ctx.fillStyle = game.shopSlot === "p1" ? "#bfe8ff" : "#ffe3c0";
-  outlinedText(`${profile.name} (${game.shopSlot.toUpperCase()})  -  ${profile.points} points`, WIDTH - 30, 40);
+  outlinedText(`${profile.name} (${game.shopSlot.toUpperCase()})  -  ${game.voyage ? "Mission purse" : "Free play"}: ${profile.points} points`, WIDTH - 30, 40);
   ctx.textAlign = "left";
   ctx.shadowBlur = 0;
 
@@ -9726,7 +9751,7 @@ function categoryLabel(category) {
 
 function drawShipSelectionScreen() {
   const slot = game.shipSelectSlot;
-  const profile = getProfile(slot);
+  const profile = purseFor(getProfile(slot));
   const shipDef = getShipDefinition(game.shipSelections[slot]);
   const owned = isShipOwned(profile, shipDef);
   const panelX = 40;
@@ -11151,7 +11176,7 @@ function handleKeyDown(e) {
     }
     if (e.code === "KeyM" && !game.midGameChange) {
       const picked = getShipDefinition(game.shipSelections[game.shipSelectSlot]);
-      if (isShipOwned(getProfile(game.shipSelectSlot), picked)) openCrewScreen(game.shipSelectSlot, picked.id, "shipSelect");
+      if (isShipOwned(purseFor(getProfile(game.shipSelectSlot)), picked)) openCrewScreen(game.shipSelectSlot, picked.id, "shipSelect");
       else setUiMessage(`${picked.name} is not yours yet, so it has no crew`);
     }
     if (e.code === "Enter") confirmShipSelectionAndStart();
