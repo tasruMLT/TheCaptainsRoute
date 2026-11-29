@@ -85,7 +85,7 @@ Every question is answered in the game. Nothing stays open at the end.
 | **Vespera's debt:** who she owes | She owes the buyer for a boat lost early in her career; the debt is why she takes the dark runs | Chapter V |
 | **The buyer's company:** the name on the warehouse door | A shell company; its real owner is a local businessman who is also on the harbour board | Chapter VI |
 
-*These answers are proposals for you to approve or change.*
+*Approved by the owner. The mission map that carries them is in missions-and-branches.md.*
 
 ### Presentation rules
 
@@ -93,6 +93,8 @@ Every question is answered in the game. Nothing stays open at the end.
 - **Letters and messages are objects in the 3D world.** The bank letter is a paper John picks up and reads in the scene. A message is a phone John looks at in the cab. They are props, not text boxes.
 - **Every mystery is answered** in the chapter shown above. A question may be left for a later chapter, but never beyond the end of the game.
 - **One question per chapter at most open to the player at once.** Each chapter answers one, and opens no more than one new one.
+- **Multiplayer adds variants, not story.** The same mysteries, answers and endings apply whether one or two players play. See missions-and-branches.md.
+- **Sanctions cargo (Chapter III):** a merchant's legitimate cargo can unknowingly carry sanctioned parts, with police waiting at the destination. The company is liable whoever was at the helm.
 
 ---
 
