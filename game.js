@@ -1,6 +1,6 @@
 // Shown in the Settings menu. Bump it with each release so players (and
 // bug reports) can tell which build is running.
-const GAME_VERSION = "2.134.2";
+const GAME_VERSION = "2.135.1";
 
 const canvas = document.getElementById("gameCanvas");
 if (!(canvas instanceof HTMLCanvasElement)) {
@@ -2104,7 +2104,8 @@ function createDefaultSettings() {
     cameraView: "overview",
     graphicsMode: "auto",
     soundLevel: 2,
-    nightMode: false
+    nightMode: false,
+    currency: "auto" // "auto" = the player's own currency (captain.js)
   };
 }
 
@@ -2151,6 +2152,8 @@ const game = {
   uiMessageSlot: "",
   uiMessageTtl: 0,
   settings: createDefaultSettings(),
+  captain: null, // the captain's meters, ledger and save (captain.js), loaded at start
+  captainResetAt: 0, // when "New captain" was first tapped: a second tap soon after erases the save
   keyRebindAction: null,
   // Premium packs this player may use right now: filled from Store purchases
   // (and, in development builds only, the test unlock). Never saved.
@@ -2222,7 +2225,8 @@ function loadSettings() {
     const graphicsMode = GRAPHICS_MODES.includes(parsed.graphicsMode) ? parsed.graphicsMode : defaults.graphicsMode;
     const soundLevel = [0, 1, 2, 3].includes(parsed.soundLevel) ? parsed.soundLevel : defaults.soundLevel;
     const nightMode = parsed.nightMode === true;
-    return { keybinds, gameplayPreset, windScale, hazardScale, cameraView, graphicsMode, soundLevel, nightMode };
+    const currency = HarbourCaptain.isCurrencyChoice(parsed.currency) ? parsed.currency : defaults.currency;
+    return { keybinds, gameplayPreset, windScale, hazardScale, cameraView, graphicsMode, soundLevel, nightMode, currency };
   } catch {
     return createDefaultSettings();
   }
@@ -2408,7 +2412,7 @@ function confirmShipSelectionAndStart() {
 
 // The screens that have the harbour behind them: the main menu and what opens
 // from it (not the ship choice in the middle of a voyage).
-const HARBOUR_SCREENS = ["menu", "voyage", "missions", "settings", "leaderboard", "shipSelect", "premium", "crew"];
+const HARBOUR_SCREENS = ["menu", "voyage", "missions", "settings", "leaderboard", "shipSelect", "premium", "crew", "captain"];
 
 function inHarbour() {
   return HARBOUR_SCREENS.includes(gameState) && !game.midGameChange;
@@ -9452,8 +9456,8 @@ function drawSettingsScreen() {
   ctx.textAlign = "left";
 
   // Touch screens have no keys to rebind: the settings get the whole screen.
-  const rowH = TOUCH_UI ? 120 : 60;
-  const step = rowH + (TOUCH_UI ? 24 : 10);
+  const rowH = TOUCH_UI ? 96 : 44;
+  const step = rowH + (TOUCH_UI ? 18 : 10);
   const key = (text) => (TOUCH_UI ? "" : ` (${text})`);
   const camera = view3d.active ? `${CAMERA_VIEW_NAMES[game.settings.cameraView]}${key(keyName(game.settings.keybinds.cameraView))}` : "3D graphics only";
   const buttons = [
@@ -9462,6 +9466,8 @@ function drawSettingsScreen() {
     [`Graphics: ${graphicsModeLabel()}${key("G")}`, cycleGraphicsMode],
     [`Time: ${game.settings.nightMode ? "Night" : "Day"}${key(keyName(game.settings.keybinds.nightMode))}`, toggleNightMode],
     [`Sound: ${soundLevel().name}${key("V")}`, cycleSoundLevel],
+    [`Currency: ${HarbourCaptain.currencyLabel(game.settings.currency)}`, cycleCurrency],
+    ["Captain's Ledger", () => { gameState = "captain"; }],
     [`Back${key("Esc")}`, () => { game.keyRebindAction = null; gameState = "menu"; }]
   ];
   buttons.forEach(([label, action], i) => {
@@ -9472,7 +9478,7 @@ function drawSettingsScreen() {
 
   ctx.font = "15px Segoe UI";
   ctx.fillStyle = "#8fb4c8";
-  const cardY = panelY + (TOUCH_UI ? 90 + 3 * step + 8 : 62 + 3 * step + 12);
+  const cardY = panelY + (TOUCH_UI ? 90 + 4 * step + 8 : 62 + 4 * step + 12);
   if (view3d.available) {
     const note = view3d.advancedCapable ? " (Advanced available)" : TOUCH_UI ? "" : ". Advanced needs a dedicated card (Windows Settings > Display > Graphics > High performance)";
     ctx.fillText(`Graphics card in use: ${view3d.gpu}${note}`, panelX + 24, cardY, panelW - 48);
@@ -9512,6 +9518,229 @@ function drawSettingsScreen() {
   ctx.fillStyle = "#ffd182";
   ctx.font = "17px Segoe UI";
   ctx.fillText(game.uiMessage || (TOUCH_UI ? "Tap a setting to change it" : "Click a key box, then press a key"), panelX + 24, panelY + panelH - 12);
+}
+
+function cycleCurrency() {
+  const choices = HarbourCaptain.CURRENCY_CHOICES;
+  game.settings.currency = choices[(choices.indexOf(game.settings.currency) + 1) % choices.length];
+  saveSettings();
+  setUiMessage(`Currency: ${HarbourCaptain.currencyLabel(game.settings.currency)}`);
+}
+
+// ---- The captain's ledger (milestone 1): the meters, the ledger, the currency
+// and the save. The rules live in captain.js; this screen only draws them and
+// lets a tester fire Chapter I's outcomes to watch them work.
+const CAPTAIN_EVENT_TEXT = {
+  injured: "A crew member is hurt and taken to hospital: 3 days off work.",
+  licenceWarned: "The harbour office puts a warning on the licence.",
+  licenceSuspended: "The licence is suspended.",
+  inspectionDue: "Heat is high: the quay office will inspect.",
+  debtTaken: "The bank lends the shortfall.",
+  recovered: "John is back at work.",
+  bankReminder: "The bank sends a payment reminder.",
+  bankWarning: "The bank sends a warning.",
+  debtCleared: "The debt is paid.",
+  houseReady: "The house deposit is saved. Anna's green door is within reach."
+};
+
+function captainMoney(minor) {
+  return HarbourCaptain.formatMoney(minor, game.settings.currency);
+}
+
+function captainSave() {
+  HarbourCaptain.save(game.captain);
+}
+
+function captainReport(events, fallback) {
+  const text = events.map((e) => CAPTAIN_EVENT_TEXT[e]).filter(Boolean).join(" ");
+  setUiMessage(text || fallback);
+}
+
+function captainFire(event) {
+  const { events } = HarbourCaptain.apply(game.captain, event.effects, event.ledger);
+  captainSave();
+  captainReport(events, `${event.ledger} recorded`);
+}
+
+function captainNextDay() {
+  const events = HarbourCaptain.advanceDays(game.captain, 1);
+  captainSave();
+  captainReport(events, `Day ${game.captain.day}`);
+}
+
+// John takes money out of the company for himself: it goes to the house fund.
+function captainPayMyself() {
+  const { paid, events } = HarbourCaptain.draw(game.captain, 10000);
+  captainSave();
+  captainReport(events, paid ? `John pays himself ${captainMoney(paid)} for the house` : "The company has no coin to pay him from");
+}
+
+function captainPayBank() {
+  const { paid, events } = HarbourCaptain.payDebt(game.captain, game.captain.debt);
+  captainSave();
+  captainReport(events, paid ? `Paid ${captainMoney(paid)} to the bank` : game.captain.debt ? "No coin to pay the bank with" : "Nothing is owed");
+}
+
+function captainReload() {
+  game.captain = HarbourCaptain.load();
+  setUiMessage(HarbourCaptain.hasSave() ? `Save loaded: day ${game.captain.day}` : "No save yet, so this is a new captain");
+}
+
+// The erase needs a second tap within four seconds, so a stray touch cannot lose a save.
+function captainNewCaptain() {
+  if (performance.now() - game.captainResetAt > 4000) {
+    game.captainResetAt = performance.now();
+    setUiMessage("Tap New captain again to erase this save");
+    return;
+  }
+  game.captainResetAt = 0;
+  game.captain = HarbourCaptain.createState();
+  captainSave();
+  setUiMessage("A new captain starts at day 1");
+}
+
+function leaveCaptainScreen() {
+  game.captainResetAt = 0;
+  gameState = "settings";
+}
+
+function handleCaptainKey(code) {
+  const digit = /^Digit([1-9])$/.exec(code);
+  if (digit && HarbourCaptain.PREVIEW_EVENTS[digit[1] - 1]) captainFire(HarbourCaptain.PREVIEW_EVENTS[digit[1] - 1]);
+  if (code === "KeyM") captainPayMyself();
+  if (code === "KeyN") captainNextDay();
+  if (code === "KeyP") captainPayBank();
+  if (code === "KeyS") {
+    captainSave();
+    setUiMessage("Saved");
+  }
+  if (code === "KeyL") captainReload();
+  if (code === "Escape") leaveCaptainScreen();
+}
+
+function drawCaptainMeter(x, y, w, label, text, fraction, color) {
+  ctx.fillStyle = "rgba(10, 38, 55, 0.9)";
+  ctx.fillRect(x, y, w, 50);
+  ctx.strokeStyle = "rgba(163, 216, 240, 0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x, y, w, 50);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#bfe6f5";
+  ctx.font = "16px Segoe UI";
+  ctx.fillText(label, x + 12, y + 21);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#f3fbff";
+  ctx.font = "bold 19px Segoe UI";
+  ctx.fillText(text, x + w - 12, y + 22, w * 0.68);
+  if (fraction !== null) {
+    ctx.fillStyle = "rgba(220, 235, 245, 0.2)";
+    ctx.fillRect(x + 12, y + 33, w - 24, 8);
+    ctx.fillStyle = color;
+    ctx.fillRect(x + 12, y + 33, (w - 24) * clamp(fraction, 0, 1), 8);
+  }
+  ctx.textAlign = "left";
+}
+
+function drawCaptainScreen() {
+  const C = HarbourCaptain;
+  const s = game.captain;
+  const panelX = 30;
+  const panelY = 14;
+  const panelW = WIDTH - 60;
+  const panelH = HEIGHT - 28;
+  const cur = game.settings.currency;
+
+  ctx.fillStyle = "rgba(7, 19, 31, 0.93)";
+  ctx.fillRect(panelX, panelY, panelW, panelH);
+  ctx.strokeStyle = "rgba(186, 234, 255, 0.42)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(panelX, panelY, panelW, panelH);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#e9f8ff";
+  ctx.font = "bold 36px Segoe UI";
+  ctx.fillText("Captain's Ledger", panelX + (TOUCH_UI ? 150 : 28), panelY + 46);
+  ctx.textAlign = "right";
+  ctx.font = "18px Segoe UI";
+  ctx.fillStyle = "#8fb4c8";
+  ctx.fillText(`Day ${s.day}   |   autosaves after every change`, panelX + panelW - 24, panelY + 42);
+  ctx.textAlign = "left";
+
+  // The meters.
+  const mx = panelX + 24;
+  const mw = 520;
+  const injured = C.isInjured(s);
+  const status = C.licenceStatus(s);
+  const rows = [
+    ["Company coin", captainMoney(s.coin), null, ""],
+    ["House fund (John's own)", `${captainMoney(s.fund)} of ${captainMoney(s.goal)}`, s.fund / s.goal, "#f9c15f"],
+    ["Licence", `${s.licence} / ${C.RULES.licenceMax}   ${status}`, s.licence / C.RULES.licenceMax, status === "clean" ? "#8cead9" : status === "warned" ? "#ffd182" : "#ff5a4d"],
+    ["Crew wellbeing", injured ? `Hospital: ${s.injuredDays} day${s.injuredDays === 1 ? "" : "s"} left` : `${s.wellbeing} / ${C.RULES.wellbeingMax}`, s.wellbeing / C.RULES.wellbeingMax, injured ? "#ff5a4d" : "#8cead9"],
+    ["Heat", C.inspectionDue(s) ? `${s.heat} / ${C.RULES.heatMax}   inspection due` : `${s.heat} / ${C.RULES.heatMax}`, s.heat / C.RULES.heatMax, C.inspectionDue(s) ? "#ff5a4d" : "#ffd182"],
+    ["Bank debt (company)", s.debt ? `${captainMoney(s.debt)}   unpaid ${s.debtDays} day${s.debtDays === 1 ? "" : "s"}` : "None", null, ""]
+  ];
+  rows.forEach(([label, text, fraction, color], i) => drawCaptainMeter(mx, panelY + 64 + i * 56, mw, label, text, fraction, color));
+
+  // The ledger, newest first.
+  const lx = mx + mw + 24;
+  const lw = panelX + panelW - 24 - lx;
+  const ly = panelY + 64;
+  ctx.fillStyle = "rgba(10, 38, 55, 0.9)";
+  ctx.fillRect(lx, ly, lw, 330);
+  ctx.strokeStyle = "rgba(163, 216, 240, 0.35)";
+  ctx.strokeRect(lx, ly, lw, 330);
+  ctx.fillStyle = "#e6f5fb";
+  ctx.font = "bold 19px Segoe UI";
+  ctx.fillText("Ledger", lx + 12, ly + 26);
+  if (!s.ledger.length) {
+    ctx.fillStyle = "#8fb4c8";
+    ctx.font = "16px Segoe UI";
+    ctx.fillText("Nothing yet. Fire an outcome below.", lx + 12, ly + 62);
+  }
+  s.ledger.slice(-7).reverse().forEach((entry, i) => {
+    const line = C.describeEntry(entry, cur);
+    const y = ly + 54 + i * 38;
+    ctx.fillStyle = "#f3fbff";
+    ctx.font = "bold 16px Segoe UI";
+    ctx.fillText(line.title, lx + 12, y, lw - 90);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#8fb4c8";
+    ctx.font = "14px Segoe UI";
+    ctx.fillText(`Day ${line.day}`, lx + lw - 12, y);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#8cead9";
+    ctx.fillText(line.parts.join("   ") || "no change", lx + 12, y + 17, lw - 24);
+  });
+
+  // The buttons: the six outcomes, then the controls.
+  const rowH = TOUCH_UI ? 72 : 48;
+  const gap = 8;
+  const bw = (panelW - 48 - 5 * gap) / 6;
+  const by = panelY + 64 + 330 + 18;
+  const fill = "rgba(24, 73, 97, 0.95)";
+  const edge = "rgba(187, 230, 252, 0.5)";
+  C.PREVIEW_EVENTS.forEach((event, i) => {
+    const key = TOUCH_UI ? "" : `${i + 1}  `;
+    drawDockButton(`${key}${event.label}`, mx + i * (bw + gap), by, bw, rowH, fill, edge, "#f3fbff", () => captainFire(event));
+  });
+  const armed = performance.now() - game.captainResetAt <= 4000;
+  const controls = [
+    [TOUCH_UI ? "Pay myself" : "M  Pay myself", captainPayMyself, fill],
+    [TOUCH_UI ? "Next day" : "N  Next day", captainNextDay, fill],
+    [TOUCH_UI ? "Pay the bank" : "P  Pay bank", captainPayBank, fill],
+    [TOUCH_UI ? "Save now" : "S  Save now", () => { captainSave(); setUiMessage("Saved"); }, fill],
+    [TOUCH_UI ? "Reload save" : "L  Reload", captainReload, fill],
+    [armed ? "Tap again to erase" : "New captain", captainNewCaptain, armed ? "rgba(122, 38, 38, 0.95)" : fill],
+    [TOUCH_UI ? "Back" : "Esc  Back", leaveCaptainScreen, fill]
+  ];
+  const cw = (panelW - 48 - 6 * gap) / 7;
+  controls.forEach(([label, action, color], i) => {
+    drawDockButton(label, mx + i * (cw + gap), by + rowH + gap, cw, rowH, color, edge, "#f3fbff", action);
+  });
+
+  ctx.fillStyle = "#ffd182";
+  ctx.font = "17px Segoe UI";
+  ctx.fillText(game.uiMessage || "Amounts are stored once and shown in your currency (Settings).", panelX + 24, panelY + panelH - 12, panelW - 48);
 }
 
 // "GasTanker" -> "Gas Tanker".
@@ -10447,6 +10676,7 @@ function render() {
   if (gameState === "leaderboard") drawLeaderboardScreen();
   if (gameState === "premium") drawPremiumScreen();
   if (gameState === "crew") drawCrewScreen();
+  if (gameState === "captain") drawCaptainScreen();
   if (gameState === "ended") drawEndScreen();
   if (gameState === "arrival") drawArrival();
 }
@@ -10846,6 +11076,11 @@ function handleKeyDown(e) {
   if (gameState === "crew") {
     if (e.code === "Backspace") e.preventDefault();
     handleCrewKey(e.code);
+    return;
+  }
+
+  if (gameState === "captain") {
+    handleCaptainKey(e.code);
     return;
   }
 
@@ -11356,6 +11591,7 @@ if ("serviceWorker" in navigator && !IS_ANDROID_APP) {
 
 game.profiles = loadProfiles();
 game.settings = loadSettings();
+game.captain = HarbourCaptain.load();
 initStore();
 // Closing the page mid-voyage keeps the crew's experience.
 window.addEventListener("pagehide", crewFlush);

@@ -6,12 +6,13 @@
 
 ## 0. Global rules
 
-**Meters (0 to 100 unless stated)**
-- **Coin:** money, stored in whole minor units (pence). Starts at 0. Shown in the player's chosen currency (see Currency below).
-- **Licence:** starts at 100. Under 60 is "warned". At 0, licence suspended.
-- **Wellbeing:** starts at 100. At 0, John is injured: run paused for 3 in-game days, doctor's fee deducted.
-- **Heat:** starts at 0, cap 10. Above 5 triggers an inspection at the quay in the next scene.
-- **Bank debt:** starts at £0 owed. A bank reminder is due after 3 in-game days; a warning after 7 days unpaid.
+**Meters**
+- **Company coin:** the business's money, stored in whole minor units (pence). Starts at 0. Pays crew shares, fuel, repairs, fines and doctors. Shown in the player's chosen currency (see Currency below).
+- **House fund:** John's own savings for the house, kept apart from the business. It only grows when John chooses to pay himself from the company coin ("Pay myself"); business costs never touch it. The deposit goal is £24,000 (T).
+- **Licence:** John's operator licence. Starts at 100. Under 60 is "warned". At 0, licence suspended.
+- **Crew wellbeing:** the crew's condition at sea (never John's: he is ashore). A 0 to 10 scale, starts at 10. A scrape costs 1 and a heavy knock 2 and an injury. At 0 a crew member is also injured. Injury means 3 in-game days off work for that person and the doctor's fee (£60, paid by the company). On recovery Wellbeing is at least 6 (T). Nobody dies. (Corrected in Milestone 1: the first draft said 0 to 100, which made the small costs meaningless.)
+- **Heat:** starts at 0, cap 10. Above 5 triggers an inspection at the quay in the next scene. Heat cools by 1 every 2 in-game days (T).
+- **Bank debt:** starts at £0 owed. A cost the coin cannot pay is borrowed from the bank and shown as debt. A bank reminder is due after 3 in-game days unpaid; a warning after 7. Unpaid debt grows by 5% each full week (T). Incoming money never repays debt by itself: the player pays the bank.
 
 **Currency:** the default is the player's own currency, taken from the device locale. The player can change it in Settings (symbol, position and decimals). Amounts are stored in minor units, so changing currency changes only the display, never the value. Every screen uses the same formatter: ledger, bank letter, dialogue and toasts. Amounts in this spec are written in £ for reference only.
 
@@ -133,7 +134,7 @@
 
 **View:** the pier, third-person on foot. Camera at shoulder height. Gulls, rope creaks, wet timber.
 
-**On foot:** John can walk the pier. He cannot step onto the tug; Henrik calls out "Not yet, Mr..." only if the player tries to board, which is a joke line.
+**On foot:** John can walk the pier. He does not go aboard: he is the operator, not a captain. If the player tries to board, Henrik calls out "Not yet."
 
 **Interaction:** tap or click the ledger to open a short screen showing the legit figures (Coin, Reputation, Hull).
 
@@ -149,16 +150,17 @@
 
 **If `pier9_later` is set:** Henrik is harder to win over; loyalty starts at 0 and option C is the only one that gives a bonus.
 
-**Tug training (GAMEPLAY)**
+**The first tow (GAMEPLAY): Henrik steers, John gives the orders**
 
-- **Setting:** a 400 m narrow channel, the tug towing a barge behind.
-- **Controls:** desktop W/S throttle, A/D rudder, Q/E tow-line tension. Touch: throttle slider, rudder wheel, tension button.
-- **Hazards:** a tide that pushes the barge sideways (every 20 seconds); a fuel gauge; a port inspector's launch crossing at 90 seconds.
+- **Setting:** a 400 m narrow channel, the tug towing a barge behind. John is on the quay with a chart and a radio.
+- **View:** chase camera on the tug and barge, or the bridge camera from Henrik's wheelhouse. The player never steers.
+- **Orders:** speed (Slow, Half, Full), channel line (Centre, or Keep to the south bank) and tow line (Pay out, Shorten). Desktop: number keys. Touch: three rows of buttons.
+- **Hazards:** a tide that pushes the barge sideways (every 20 seconds); a fuel gauge; a port inspector's launch crossing at 90 seconds. All come from the physics. Henrik's skill decides how well he carries out the orders.
 - **Success:** barge through the channel without hitting the banks.
-  - `coin` +£200; `hull.tug` +5 (repair fund).
+  - Company coin +£200 (the barge fee); `hull.tug` +5 (repair fund).
 - **Failure:** barge grounds on a bank.
-  - `hull.tug` -10; `loyalty.henrik` -1; repair bill £30.
-- **Fuel:** running out of fuel stops the tug; Henrik calls for a restart. No penalty beyond the time.
+  - `hull.tug` -10; `loyalty.henrik` -1; repair bill £30 (paid by the company).
+- **Fuel:** running out of fuel stops the tug; Henrik says it will drift until the engine is back. No penalty beyond the time.
 
 ---
 
@@ -188,12 +190,12 @@
 
 **Duration:** 6 to 9 minutes.
 
-**View:** the boat's wheelhouse from behind the helm, a fixed camera with a paper chart on the console. Fog reduces visibility to 80 m.
+**View:** John is in the dock office above Pier 9 with a chart table, a radar plot and a radio. The 3D view follows Vespera's boat: chase camera by default, bridge camera on request. Fog reduces visibility to 80 m. The player never steers: Vespera is the captain.
 
-**Controls**
-- Desktop: W/S throttle, A/D rudder, Space lamp on/off (lamp draws attention; lamp off reduces visibility).
-- **Lamp starts on** at the harbour mouth. The player can switch it off at any time.
-- Touch: throttle slider, rudder wheel, a lamp button.
+**Orders (given by radio)**
+- Desktop: number keys for the fork and the launch, L for the lamp (lamp on/off can be ordered at any time).
+- **Lamp starts on** at the harbour mouth.
+- Touch: order buttons along the bottom, and a lamp button.
 
 **Route**
 - Start: the harbour mouth, 1 km.
@@ -203,7 +205,7 @@
 
 **Decision 1: The shoal channel**
 - Shorter by 400 m; depth uncertain.
-- Scrape chance: 20% in Chapter I (T), depth shown on the chart as "probably deep". Rises to 35% from Chapter II (T).
+- Scrape target: about 20% of runs in Chapter I, for an average captain (T); the figure comes from the physics, it is not a dice roll. Depth shown on the chart as "probably deep". Rises to about 35% from Chapter II (T).
 - Coin per run: £320 (T) on success; £240 if the scrape costs time.
 
 **Decision 1: The long channel**
@@ -213,14 +215,14 @@
 **Decision 2: The inspector's launch**
 - Launch crosses at 600 m with its lamp on.
 - Hold back: lose 90 seconds; Heat stays; no exposure.
-- Push on: 50% chance of being seen if the lamp is on; 15% if the lamp is off.
+- Push on: about even odds of being seen if the lamp is on; about one in seven if it is off (targets; they come from the visibility and distance the physics gives).
   - Seen: Heat +2; written warning on the licence file (Licence -10).
   - Not seen: no change.
 
 **Hazards**
-- Fog: 80 m visibility. Under 40 m, the chart can't be read; the player must slow to 3 knots.
-- Shoal: a scrape knocks Wellbeing -1 per scrape.
-- Heavy knock (only on the shoal channel after a timing failure): Wellbeing -2 and injury consequences. Shown with a calm animation: John holds his shoulder, the deckhand helps him sit, a voice says "Easy, easy." No blood, no gore.
+- Fog: 80 m visibility. Under 40 m, the chart can't be read; Vespera slows to 3 knots by herself.
+- Shoal: a scrape knocks crew wellbeing -1 per scrape.
+- Heavy knock (only on the shoal channel, and only when the physics and the orders go wrong together): crew wellbeing -2 and injury consequences for Lee Pryce. Shown with a calm animation: Lee holds a shoulder, Vespera cuts the engine and says "Easy now, Lee. Stay down." No blood, no gore.
 
 **Outcomes**
 
@@ -229,11 +231,11 @@
 | Clean arrival (long channel) | Coin +£150; Heat +1 |
 | Clean arrival (shoal channel) | Coin +£320; Heat +1 |
 | Seen by the launch | Heat +2; Licence -10; inspection at the quay next morning |
-| Hull scrape | Wellbeing -1; repair cost £40 |
-| Heavy knock | Wellbeing -2; injury; run paused 3 days; Vespera covers the route; doctor's fee £60 |
+| Hull scrape | Crew wellbeing -1; repair cost £40 (company) |
+| Heavy knock | Crew wellbeing -2; Lee Pryce injured, off work 3 days; the run goes on with Vespera at the helm; doctor's fee £60 (company) |
 | Caught with cargo (seen and boarded) | **Not reachable in Chapter I.** Chapter I's worst outcome is the written warning above. Seizure, suspension and hearing start Chapter II. (Provisional: pending your confirmation.) |
 
-**Ledger screen** after each run: payout, heat change, Wellbeing and Licence changes, cost, net coin. All in plain figures.
+**Ledger screen** after each run: payout, crew shares, heat change, crew wellbeing and licence changes, costs, net coin to the company. All in plain figures. Paying himself from the company coin into the House fund is a separate choice for John at the dock office.
 
 ---
 
@@ -274,10 +276,11 @@
 
 - [ ] A new player reaches Scene 8 in 40 to 60 minutes.
 - [ ] Every choice shows the ledger change within 1 second.
-- [ ] The dark run can be completed with Wellbeing above 0 by a careful player.
+- [ ] The dark run can be completed with crew wellbeing above 0 by a careful player.
 - [ ] The heavy knock is the only route to injury, and it is avoidable.
 - [ ] No deaths, no blood, no drug references, no on-screen violence.
 - [ ] Every action works by touch and by keyboard.
+- [ ] John is never at a vessel's helm after Scene 3: captains steer, John gives orders.
 - [ ] The save survives closing the game at any scene boundary.
 
 ---
@@ -292,3 +295,11 @@
 
 **Provisional (not yet confirmed)**
 5. **Hearing:** Chapter I ends at a written warning and morning inspection. Seizure, suspension and the hearing start in Chapter II.
+
+---
+
+## Milestone 1 build notes
+
+- Rules live in `captain.js` (meters, ledger, currency, save). Tests: `node tools/test-captain.js`.
+- The preview screen is Settings > Captain's Ledger. Currency is Settings > Currency (default Auto, from the device's region).
+- The save is its own key (`harbour-run-captain-v1`), checked and limited on every load, so a hand-edited save cannot break the meters.

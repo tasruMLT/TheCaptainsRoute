@@ -14,6 +14,16 @@
 
 ---
 
+### John's role: the operator, not the captain
+
+John does not sail the ships. He is the prime operator: the strategist ashore with a ledger and a clean pair of boots. Captains work for him (Henrik, then Vespera, Kovacs and others) and steer the vessels. This is how the story was set from the start, and it decides how the game plays:
+
+- **Ashore, the player plans and manages:** hires captains, chooses contracts and cargo, sets terms (shares or wages), keeps the books, deals with the bank and the harbour office.
+- **At sea, the player gives orders:** by radio and from the chart table. Captains steer; the physics decides what happens; the captain's skill and the player's orders together decide how well it goes. The player watches from a chase or bridge camera.
+- **John's own money is separate:** the company earns and pays; John pays himself into a **House fund**, the money he needs to buy the house with Anna. Business costs never touch it.
+- **Risk falls where it should:** the crew are hurt at sea; John risks his operator licence, the company's money, his freedom and his family's trust.
+- **The truck is the exception:** Chapter I begins with John driving his own haulage truck, which teaches the physics and the feel before he becomes the operator.
+
 ## 2. Design pillars
 
 1. **Every choice has a price on paper.** The ledger shows what each decision cost and earned, in plain figures.
@@ -90,7 +100,7 @@ John Hollin grew up watching ships pass the seawall and promised himself he woul
 
 ## 5. Systems
 
-**Meters:** Coin, Licence, Wellbeing, Heat, bank debt, and the house goal. Defined in the Chapter I spec.
+**Meters:** Company coin, House fund (John's own, towards the house goal), Licence (John's operator licence), Crew wellbeing, Heat and the company's bank debt. Defined in the Chapter I spec.
 
 **Economy:** the legal business pays slowly and reliably. The dark business pays three to four times more per run and carries heat. Costs are paid per run (fuel, repairs, crew shares, doctor's fees).
 
@@ -149,7 +159,7 @@ This is a must, not a polish step.
 |---|---|---|
 | **M0: Plan** | Storyline, systems and physics standard agreed | You sign off this document |
 | **M1: Core systems** | Meters, ledger, currency setting, save, input (keyboard and touch) | A test scene shows every meter and a saved game reloads |
-| **M2: Physics core** | One tug and one coaster with buoyancy, inertia, rudder, wind and tides | Stopping distance and turning circle match the published figures for each class |
+| **M2: Physics core** | One tug and one coaster with buoyancy, inertia, rudder, wind and tides, steered by a captain (an autopilot with a skill level that follows the player's orders) | Stopping distance and turning circle match the published figures for each class, and the same orders give different results for a skilled and an unskilled captain |
 | **M3: Chapter I** | Scenes 1 to 8 in the existing renderer, with scripts as data | Chapter I plays from start to finish, with the acceptance checks in the spec met |
 | **M4: Playtest** | Three to five new players | Scene 8 reached in 40 to 60 minutes, and the (T) numbers tuned from the results |
 | **M5: Chapters II to VI** | Full story, endings, epilogues | All endings reachable, with the Chapter VI checks |
@@ -168,5 +178,10 @@ This is a must, not a polish step.
 | 4 | Endings | Approved: The Clean Captain, The Quiet Hand, The Balanced Keel, The Lost Anchor. The Quiet Hand epilogue approved. |
 | 5 | Hearing | Chapter I ends with a written warning only (no hearing). The hearing happens in Chapter IV. This resolves the provisional Chapter I decision. |
 | 6 | Marine adviser | **None available.** Physics figures will be checked against published class data and in-game tests instead. See risk below. |
+
+| 7 | John's role | **John is the operator, not the captain.** Captains work for him and steer; he gives the orders by radio and keeps the books. The truck in Scene 3 is the one time he is at a vehicle's controls. |
+| 8 | Money | **Two pots.** The company's coin pays crews, costs and fines. John's House fund is his own, for the house; he pays himself into it from the company coin and business costs never touch it. |
+| 9 | Who is hurt | Crew are hurt at sea, never John. John's risks are his operator licence, the company's money, his freedom and Anna's trust. |
+| 10 | Models | Built with Blender, as the tug and cruise ship were (`blender -b --factory-startup -P tools/<script>.py`). Blender is not installed in the cloud session, so the owner runs the scripts on the desktop; new scripts are written here but cannot be run or checked here. |
 
 **Risk recorded from decision 6:** without an adviser, the physics figures are not independently checked. Mitigation: each vessel class is built from published figures with the source noted in the repo, and the physics milestone includes a test sheet that anyone can read. Accuracy is a known limit, and the plan says so openly rather than claiming it is verified.

@@ -2,6 +2,11 @@
 
 *Full dialogue and on-screen text for Chapter I. Follows the Detailed Spec. British English. PEGI 8. No deaths.*
 
+**Who does what**
+- JOHN is the operator, never the captain. Apart from driving the haulage truck in Scene 3, he is ashore: at the depot, on the quay, in the dock office, in the café. The captains work for him and steer the vessels; he gives the orders and keeps the books.
+- The money he needs for the house is his own: the **House fund**. The company earns, pays the crews and the costs, and John chooses how much to pay himself into the House fund.
+- Crew are hurt at sea (Lee Pryce, the captains); John is never injured in Chapter I. His risks are his licence, the bank and the harbour office.
+
 **Conventions**
 - `NAME:` spoken line. `(action)` stage direction.
 - `[TEXT]` on-screen text such as messages, toasts or the ledger.
@@ -204,25 +209,25 @@
 **HENRIK:** *(a long look)* Show me the ledger.
 *(Henrik's loyalty starts at 0. Only "Show him the ledger" gives a bonus.)*
 
-**[GAMEPLAY: Tug Training]**
-**HENRIK:** Barge is on the tow line. Four hundred metres of channel, and the tide will try to push us onto the bank. Watch the fuel and keep your eye on the port launch. Go on.
+**[GAMEPLAY: The First Tow]** *(John is on the quay. Henrik is at the helm. John gives the orders.)*
+**HENRIK:** *(from the tug's wing, over the water)* Barge is on the tow line. Four hundred metres of channel, and the tide will try to set us onto the bank. I'll steer. You tell me how you want it run.
 
-**[TEXT]** *Tug training: keep the barge off the banks.*
+**[TEXT]** *The first tow: Henrik steers. You decide the speed, the line, and the tow rope.*
 
-*(Player tows the barge through the channel. Tide pushes every 20 seconds. Port inspector's launch crosses at 90 seconds.)*
+*(The player stands on the quay with a chart and a radio. The camera follows the tug and barge: chase view, or the bridge view from Henrik's wheelhouse. Orders: speed (Slow, Half, Full), channel line (Centre, or Keep to the south bank) and tow line (Pay out, Shorten). The tide pushes every 20 seconds and the port inspector's launch crosses at 90 seconds. All of it plays out in the physics; Henrik's skill decides how well he carries out the orders.)*
 
-**Successful run:**
-**HENRIK:** Clean through. Not many could do that first time.
-**[STATE]** `coin` +20,000 (£200), `hull.tug` +5.
-**[LEDGER]** Barge delivery: +£200. Tug repair fund: +5.
+**Successful tow:**
+**HENRIK:** Clean through. That was a sensible plan.
+**[STATE]** `coin` +20,000 (£200, the barge fee, paid to the company), `hull.tug` +5.
+**[LEDGER]** Barge fee: +£200. Tug repair fund: +5.
 
 **Grounded:**
-**HENRIK:** Bank took us. Happens to everyone once. Next time, keep the tow line tight.
-**[STATE]** `hull.tug` -10, `loyalty.henrik` -1, repair bill £30.
+**HENRIK:** The bank took us. The tide was stronger than we planned for. Slower through the bend, next time.
+**[STATE]** `hull.tug` -10, `loyalty.henrik` -1, repair bill £30 (paid by the company).
 **[LEDGER]** Repair bill: −£30.
 
 **Fuel runs out:**
-**HENRIK:** Tank's dry. Restart the engine when you're ready.
+**HENRIK:** Tank's dry. We drift until the engine's back.
 *(No penalty beyond time.)*
 
 *Fade to the café.*
@@ -273,7 +278,7 @@
 
 ## Scene 7: The Dark Run
 
-*Late. The boat's wheelhouse. A paper chart on the console with a route marked in pencil. Fog reduces visibility to eighty metres. The lamp is on. LEE PRYCE, the deckhand, stands at the rail.*
+*Late. The dock office above Pier 9: a chart table, a radar plot, a radio, and a window onto black water. JOHN stands at the table. Out in the fog, VESPERA's boat idles at the harbour mouth with its lamp lit. LEE PRYCE, the deckhand, is at the rail. Fog reduces visibility to eighty metres.*
 
 **VESPERA:** *(on the radio)* The shoal channel is quicker. The long channel is safer. The chart says the shoal is probably deep. Probably.
 
@@ -281,15 +286,14 @@
 
 **[TEXT]** *Lamp is on. Visibility: 80 m.*
 
+*(The player watches the run from the boat: chase camera by default, bridge camera on request, and the radar plot on the chart table. Vespera steers. John gives orders by radio. The order to switch the lamp on or off can be given at any time.)*
+
 **[GAMEPLAY: Dark Run, Part 1: The Fork]**
+**VESPERA:** *(on the radio)* Fork ahead. Shoal or long. Your call, John.
 
-**Choice A: Shoal channel**
-**[TEXT]** *Shorter by 400 m. Depth unknown.*
-*(20% scrape chance. Coin £320 on success.)*
-
-**Choice B: Long channel**
-**[TEXT]** *Safe. Depth known.*
-*(No scrape chance. Coin £150.)*
+**[ORDER: The fork]**
+1. **"Take the shoal channel."** Shorter by 400 m. Depth unknown. *(Target: about one run in five scrapes, for an average captain. The figure comes out of the physics; it is not a dice roll. Pays £320.)*
+2. **"Take the long channel."** Safe. Depth known. *(No scrape risk. Pays £150.)*
 
 **[GAMEPLAY: Dark Run, Part 2: The Launch]**
 
@@ -297,20 +301,20 @@
 
 **KOVACS:** *(on the radio)* Launch at two hundred metres. Hold back or push on.
 
-**[CHOICE: The launch]**
-1. **Hold back.** Lose 90 seconds. No risk.
-2. **Push on.** Risk being seen.
+**[ORDER: The launch]**
+1. **"Hold back."** Lose 90 seconds. No risk.
+2. **"Push on."** Risk being seen.
 
-**Push on, with lamp on:**
-*(50% chance of being seen.)*
+**Push on, with the lamp on:**
+*(Target: about even odds of being seen. The figure comes out of the visibility and distance the physics gives.)*
 **[IF SEEN]**
-**LEE PRYCE:** *(from the rail, quietly)* They've seen us.
+**VESPERA:** *(on the radio, quietly)* They've seen us.
 **[TEXT]** *Written warning added to licence file.*
 **[STATE]** `heat` +2, `licence` -10.
 **[LEDGER]** Licence: −10. Heat: +2.
 
-**Push on, with lamp off:**
-*(15% chance of being seen.)*
+**Push on, with the lamp off:**
+*(Target: about one in seven. Harder to see the water, so more risk of the knocks below.)*
 **[IF SEEN]**
 Same as above.
 
@@ -320,28 +324,32 @@ Same as above.
 
 **[IF SCRAPE ON SHOAL CHANNEL]**
 *The hull grinds on sand. The boat shudders.*
+**VESPERA:** *(on the radio)* Touched bottom. Hull's holding.
 **[TEXT]** *Hull scrape. Repairs needed.*
-**[STATE]** `wellbeing` -1, `coin` -4,000 (£40 repair).
-**[LEDGER]** Repairs: −£40. Wellbeing: −1.
+**[STATE]** `wellbeing` -1, `coin` -4,000 (£40 repair, paid by the company).
+**[LEDGER]** Repairs: −£40. Crew wellbeing: −1.
 
-**[IF HEAVY KNOCK]** *(shoal channel, timing failure)*
-*The boat strikes hard. John is thrown against the wheel and grips his shoulder. LEE PRYCE steadies him and helps him sit.*
-**LEE PRYCE:** Easy. Easy now.
-**JOHN:** *(breathing hard)* I'm fine. Keep her on course.
-**[TEXT]** *John is injured. He is taken to hospital. Run paused for 3 days.*
-**[STATE]** `wellbeing` -2, `injured` = 1, `coin` -6,000 (£60 doctor), Vespera covers the route.
-**[LEDGER]** Doctor's fee: −£60. Wellbeing: −2.
+**[IF HEAVY KNOCK]** *(shoal channel, and the physics and the orders go wrong together)*
+*The boat strikes the bottom hard. On deck, LEE PRYCE is thrown against the rail and grips a shoulder. Vespera cuts the engine to idle.*
+**VESPERA:** *(on the radio)* Lee's hurt. Easy now, Lee. Stay down.
+**JOHN:** *(into the radio)* How bad?
+**VESPERA:** Bad enough for a doctor. I can still bring her in.
+**JOHN:** Bring her in slowly. There'll be a car waiting at the landing.
+**[TEXT]** *Lee Pryce is injured and taken to hospital. Off work for 3 days.*
+**[STATE]** `wellbeing` -2, `injured` = 1, `coin` -6,000 (£60 doctor, paid by the company).
+**[LEDGER]** Doctor's fee: −£60. Crew wellbeing: −2.
 
 **[ARRIVAL: South warehouse landing]**
 *The boat reaches the landing. Crates are unloaded in the dark. Vespera's voice comes through the radio.*
 **VESPERA:** *(on the radio)* Good. Clean run. Don't do anything clever on the way back.
 
 **[LEDGER: RUN COMPLETE]**
-- Payout: shown.
+- Payout to the company: shown.
+- Crew shares paid: shown.
 - Heat change: shown.
-- Licence and Wellbeing changes: shown.
+- Licence and crew wellbeing changes: shown.
 - Costs: shown.
-- Net coin: shown.
+- Net coin to the company: shown. John's pay for himself is a separate choice at the dock office (Chapter I: the first time, the game shows how).
 
 *Fade to dawn.*
 
