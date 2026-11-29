@@ -76,10 +76,23 @@ John Hollin grew up watching ships pass the seawall and promised himself he woul
 
 ### Mystery threads (kept quiet, never thriller)
 
-- **The grey-hulled vessel:** who owns it, and why Moss protects the owner.
-- **Kovacs's discharge:** what happened in the navy, and whether it is a warning or a plea.
-- **Vespera's debt:** who she owes, and whether it is the same person who buys the cargo.
-- **The buyer's company:** the name on the warehouse door is a shell. Finding the real owner is the late-game reveal.
+Every question is answered in the game. Nothing stays open at the end.
+
+| Question | Proposed answer | Answered in |
+|---|---|---|
+| **The grey-hulled vessel:** who owns it, and why Moss protects the owner | The owner is the buyer's company; Moss protects the owner because Moss's family works for them | Chapter III (the ship is seen up close); Chapter V (who owns it) |
+| **Kovacs's discharge:** what happened in the navy | Kovacs was discharged after refusing to sign off a cargo inspection that was not honest; it was a principled stand, not a crime | Chapter III |
+| **Vespera's debt:** who she owes | She owes the buyer for a boat lost early in her career; the debt is why she takes the dark runs | Chapter V |
+| **The buyer's company:** the name on the warehouse door | A shell company; its real owner is a local businessman who is also on the harbour board | Chapter VI |
+
+*These answers are proposals for you to approve or change.*
+
+### Presentation rules
+
+- **The story is told in the 3D scenes.** Characters speak in the 3D world, and the game does not rely on text panels to carry the story.
+- **Letters and messages are objects in the 3D world.** The bank letter is a paper John picks up and reads in the scene. A message is a phone John looks at in the cab. They are props, not text boxes.
+- **Every mystery is answered** in the chapter shown above. A question may be left for a later chapter, but never beyond the end of the game.
+- **One question per chapter at most open to the player at once.** Each chapter answers one, and opens no more than one new one.
 
 ---
 
