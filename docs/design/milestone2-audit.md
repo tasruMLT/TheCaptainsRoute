@@ -64,7 +64,7 @@ Note: these come from third-party copies of the IMO text. The official IMO text 
 
 **Coaster and fast craft**
 
-- No published coaster trial figures were found in this search. The usual source is the vessel's own manoeuvring booklet, or the builder's or class society's trial records. The [Lloyd's Register-style guide, Vessel Maneuverability Guide (Feb 2017)](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/conventional_ocean_service/145_vesselmaneuverability/Vessel_Maneuverability_Guide_e-Feb17.pdf) describes the tests and the format.
+- No published coaster trial figures were found in this search. The usual source is the vessel's own manoeuvring booklet, or the builder's or class society's trial records. The [ABS Vessel Maneuverability Guide (Feb 2017)](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/conventional_ocean_service/145_vesselmaneuverability/Vessel_Maneuverability_Guide_e-Feb17.pdf) describes the tests and the format.
 - A single stopping trial is a weak basis for general figures: stopping depends strongly on weather and other conditions ([AG Weser study, large tankers](https://trid.trb.org/View/60673)).
 - Skiff (pirates and the dark-route boat): no figures found yet. To be searched next.
 
