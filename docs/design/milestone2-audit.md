@@ -39,3 +39,33 @@ Max speed and turn rate are in the game's units (turn rate in rad/s at full rudd
 - The Tug class (azimuth thrusters) is the tug in Chapter I. The Cargo class is the coaster that M2.8 may add.
 - The Pirate class is the nearest existing match for the dark-route boat (decision 1, not yet answered).
 - A real figure is needed for each of: rudder time, turn build-up time, turning circle, stopping distance, and tow pull. None is in the repo yet.
+
+## 4. Sourced figures (M2.1, web search, owner's permission)
+
+These are the first real figures. Each is written with its source. They are checks for the test sheet, not yet values for the game's handling.
+
+**IMO manoeuvring criteria (MSC.137(76); explanatory notes MSC/Circ.1053)**
+
+| Test | Criterion | Source |
+|---|---|---|
+| Turning ability | Advance at most 4.5 ship lengths; tactical diameter at most 5 ship lengths (35° rudder, or the most available) | [Traficom copy of MSC/Circ.1053](https://www.traficom.fi/files/media/regulation/22701-MSC_1-Circ_1053_-_tulkinta_ship_manoeuvrability.pdf) |
+| Initial turning | 2.5 ship lengths or less to turn 10° with 10° rudder | same |
+| Stopping | Track reach in full-astern stop at most 15 ship lengths | same |
+| Zig-zag (yaw checking) | First overshoot at most 25° in the 20°/20° test | same |
+| Test speed | At least 90% of the speed at 85% of maximum engine output | same |
+
+Note: these come from third-party copies of the IMO text. The official IMO text should be checked before relying on exact wording.
+
+**Tug bollard pull (for the Tug class)**
+
+- A 2,000 kW azimuth tug is listed at about 60 to 75 tonnes bollard pull, depending on thruster model and propeller size ([Kongsberg US azimuthing thruster](https://www.kongsberg.com/maritime/products/propulsors-and-propulsion-systems/thrusters/us-azimuthing-thruster); [Damen ASD 2111 specification](https://medialibrary.damen.com/m/7f85b4b54edd32ef/original/asd-tug-2111-damen-trading-07815-specification.pdf)).
+- Caution: a Damen ASD 2609 with 2,610 kW total is listed at 40.6 t, much lower. The rating basis differs (static or steady; per thruster or total), so compare like with like ([Damen ASD 2609 ICE product sheet](https://media.damen.com/image/upload/v1655732128/catalogue/tugs/ice-class-tugs/asd-2609-ice/product-sheet-asd-tug-2609-ice.pdf)).
+- Bollard pull is stated as a static (maximum) and a steady (10-minute average) value ([Wikipedia: bollard pull](https://en.wikipedia.org/wiki/Bollard_pull)).
+
+**Coaster and fast craft**
+
+- No published coaster trial figures were found in this search. The usual source is the vessel's own manoeuvring booklet, or the builder's or class society's trial records. The [Lloyd's Register-style guide, Vessel Maneuverability Guide (Feb 2017)](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/conventional_ocean_service/145_vesselmaneuverability/Vessel_Maneuverability_Guide_e-Feb17.pdf) describes the tests and the format.
+- A single stopping trial is a weak basis for general figures: stopping depends strongly on weather and other conditions ([AG Weser study, large tankers](https://trid.trb.org/View/60673)).
+- Skiff (pirates and the dark-route boat): no figures found yet. To be searched next.
+
+**What is still missing:** coaster and skiff figures (for M2.8 and the Skiff class), and the rudder and turn figures per hull class in the HELM table. The HELM table stays as it is, marked unsourced, until these are found.
