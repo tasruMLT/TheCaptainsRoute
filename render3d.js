@@ -15163,9 +15163,70 @@ storyRoot.visible = false;
 scene.add(storyRoot);
 let storyBuilt = false;
 let storyHidden = [];
+let storySpeaker = null; // who spoke last, so the figure keeps its pose until the next line
 
 async function loadStoryModel() {
   storyModel = await loadModel("seawall");
+}
+
+// The two boys of the opening, full body. Each figure is five parts (see
+// tools/figures_model.py), so the head and an arm can turn about their joints.
+const FIGURE_PARTS = ["torso", "head", "arm_l", "arm_r", "legs"];
+const FIGURE_JOINTS = { torso: [0, 0, 0], legs: [0, 0, 0], head: [0, 4.8, 0], arm_l: [0.6, 4.5, 0], arm_r: [-0.6, 4.5, 0] };
+const FIGURE_AT = {
+  Marco: { x: -3, z: -1.2, model: "figure_marco" }, // on the left, on the wall's top
+  John: { x: 3, z: -1.2, model: "figure_john" } // on the right
+};
+const WALL_TOP = 3.8; // the coping's top, in model units
+const storyFigures = {}; // who -> { joints, at, raise, yaw }
+let figureModels = {};
+
+async function loadFigureModels() {
+  figureModels = {
+    figure_john: await loadModel("figure_john"),
+    figure_marco: await loadModel("figure_marco")
+  };
+}
+
+function buildFigures() {
+  for (const [who, at] of Object.entries(FIGURE_AT)) {
+    const model = figureModels[at.model];
+    if (!model) continue;
+    const material = model.material.clone();
+    const group = new THREE.Group();
+    group.position.set(at.x, WALL_TOP, at.z);
+    const joints = {};
+    model.parts.forEach((geometry, i) => {
+      const name = FIGURE_PARTS[i];
+      const [px, py, pz] = FIGURE_JOINTS[name];
+      const shaped = geometry.clone();
+      shaped.translate(-px, -py, -pz); // the geometry turns about its joint
+      const part = mesh(shaped, material);
+      part.raycast = () => {};
+      const joint = new THREE.Group();
+      joint.position.set(px, py, pz);
+      joint.add(part);
+      group.add(joint);
+      joints[name] = joint;
+    });
+    storyRoot.add(group);
+    storyFigures[who] = { joints, at, raise: 0, yaw: 0 };
+  }
+}
+
+// Each frame: whoever is speaking raises an arm and turns to the other; the other stands.
+function animateFigures(dt, speaking) {
+  for (const [who, figure] of Object.entries(storyFigures)) {
+    const other = Object.keys(FIGURE_AT).find((name) => name !== who);
+    const towards = Math.sign(FIGURE_AT[other].x - figure.at.x) * 0.45;
+    const raiseTo = speaking === who ? -1.3 : 0;
+    const yawTo = speaking === who ? towards : 0;
+    const k = Math.min(1, dt * 5);
+    figure.raise += (raiseTo - figure.raise) * k;
+    figure.yaw += (yawTo - figure.yaw) * k;
+    figure.joints.arm_l.rotation.x = figure.raise;
+    figure.joints.head.rotation.y = figure.yaw;
+  }
 }
 
 function buildStory() {
@@ -15176,6 +15237,7 @@ function buildStory() {
     part.raycast = () => {};
     storyRoot.add(part);
   }
+  buildFigures();
   storyBuilt = true;
   return true;
 }
@@ -15193,6 +15255,9 @@ function renderStory(dt) {
   }
   const story = game.story;
   const state = story.state(); // the game advances the story (game.js drawStory)
+  const speaking = state.voices && state.voices.length ? state.voices[state.voices.length - 1].who : storySpeaker;
+  if (state.voices && state.voices.length) storySpeaker = speaking;
+  animateFigures(dt, speaking);
   if (state.camera) {
     const p = state.camera.pos;
     const l = state.camera.look;
@@ -17406,6 +17471,7 @@ if (renderer) {
     const models = Promise.all([
       loadTugModel().catch((err) => console.warn("[3D] Tug model not loaded, using the plain tug:", err)),
       loadStoryModel().catch((err) => console.warn("[3D] Seawall model not loaded:", err)),
+      loadFigureModels().catch((err) => console.warn("[3D] Figures not loaded:", err)),
       loadDockModels().catch((err) => console.warn("[3D] Dockyard models not loaded, using the plain dockyard:", err)),
       loadCruiseModel().catch((err) => console.warn("[3D] Cruise liner model not loaded, using the plain one:", err))
     ]);

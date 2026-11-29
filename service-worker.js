@@ -1,4 +1,4 @@
-const CACHE = "harbour-run-v133";
+const CACHE = "harbour-run-v134";
 const ASSETS = [
   "./",
   "./index.html",
