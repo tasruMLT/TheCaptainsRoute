@@ -107,13 +107,14 @@ Every question is answered in the game. Nothing stays open at the end.
 - **No deaths, even here:** the danger is shown through threats, warnings, a damaged business and an uncomfortable visit, not a death. The rating (PEGI 8) and the no-deaths rule still hold.
 - **How the threat arrives (decided):** a letter, a text message on John's mobile, or a verbal warning. No visits, no injuries to anyone close to John, and no violence on screen.
 
-### The Knights galley: a playable dream sequence
+### The Knights galley: one playable dream, in Chapter II
 
 - The historical Knights galley appears in a dream of John's, not in the modern timeline. The dream keeps the historical scenery separate from the modern story, and needs no new mechanics.
 - The dream links to John's boyhood on the seawall: the ships that went past, and the question of where they went.
 - **Playable (decided):** the player takes the Knights galley in the dream, not just watches it.
 - **Clues (decided):** each dream leaves a clue that makes the next mission easier and quicker to solve. A mission is always achievable without the clue.
-- **Open:** where it sits in the story (Chapter I, or a later chapter), and whether the three-episode structure stands.
+- **Placement (decided):** one dream only, in Chapter II, the night after the grey hull sighting (II.4). The dream is playable, and its clue helps the grey ship mission in Chapter III (III.5) and the owner's reveal in Chapter V.
+- **Open:** the clue's exact content (proposed: a pencilled chart of the channel the grey ship uses).
 
 ## 4. Characters
 
