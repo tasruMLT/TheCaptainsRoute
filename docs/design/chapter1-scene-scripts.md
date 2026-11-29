@@ -5,7 +5,7 @@
 **Who does what**
 - JOHN is the operator, never the captain. Apart from driving the haulage truck in Scene 3, he is ashore: at the depot, on the quay, in the dock office, in the café. The captains work for him and steer the vessels; he gives the orders and keeps the books.
 - The money he needs for the house is his own: the **House fund**. The company earns, pays the crews and the costs, and John chooses how much to pay himself into the House fund.
-- Crew are hurt at sea (Lee Pryce, the captains); John is never injured in Chapter I. His risks are his licence, the bank and the harbour office.
+- Crew are hurt at sea (Lee Pryce, the captains); John is never injured in Chapter I. His risks are his licence, the bank and the harbour office. If illicit cargo is caught, John is liable whoever was at the helm: a captain can be caught, and the consequences land on John's licence.
 
 **Conventions**
 - `NAME:` spoken line. `(action)` stage direction.
