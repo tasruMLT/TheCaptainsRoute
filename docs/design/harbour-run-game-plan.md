@@ -86,7 +86,7 @@ John Hollin grew up watching ships pass the seawall and promised himself he woul
 - **Carrying on:** every dark run keeps John's exposure growing. If he keeps running illicit cargo, he ends up in serious trouble with the law, and the licence, the bank and Anna's trust all go with it.
 - **Stopping is dangerous too:** the buyers and the people behind them do not lose a supplier quietly. If John tries to get out, his life is at risk from the bad people he has been working with.
 - **No deaths, even here:** the danger is shown through threats, warnings, a damaged business and an uncomfortable visit, not a death. The rating (PEGI 8) and the no-deaths rule still hold.
-- **Open question:** how far the threat goes on screen (a warning, a visit, an injury to someone close to John). Not yet decided.
+- **How the threat arrives (decided):** a letter, a text message on John's mobile, or a verbal warning. No visits, no injuries to anyone close to John, and no violence on screen.
 
 ## 4. Characters
 
