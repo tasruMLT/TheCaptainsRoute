@@ -39,17 +39,15 @@ def main():
         wav = out / f"{name}.wav"
         with wave.open(str(wav), "wb") as w:
             loaded[voice_name].synthesize_wav(text, w)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-ac", "1", "-b:a", "48k", str(out / f"{name}.ogg")], check=True)
         if who == "Radio":
             # the radio: a narrow band, compressed, with a little hiss, so it sounds like a set
-            radio = out / f"{name}-radio.wav"
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-filter_complex",
-                            "[0:a]highpass=f=380,lowpass=f=3000,acompressor=threshold=-20dB:ratio=6:attack=5:release=60,volume=1.6,aresample=22050[v];"
-                            "anoisesrc=color=pink:amplitude=0.035:d=12[n];[v][n]amix=inputs=2:duration=first:weights=1 1,aformat=channel_layouts=mono",
+            filters = ("[0:a]highpass=f=380,lowpass=f=3000,acompressor=threshold=-20dB:ratio=6:attack=5:release=60,volume=1.6,aresample=22050[v];"
+                       "anoisesrc=color=pink:amplitude=0.035:d=12[n];[v][n]amix=inputs=2:duration=first:weights=1 1,aformat=channel_layouts=mono")
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-filter_complex", filters,
                             "-ac", "1", "-b:a", "40k", str(out / f"{name}.ogg")], check=True)
-            radio.unlink(missing_ok=True)
         else:
-            wav_done = True
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-ac", "1", "-b:a", "48k", str(out / f"{name}.ogg")], check=True)
+        wav.unlink()
         print("wrote", name)
 
 
