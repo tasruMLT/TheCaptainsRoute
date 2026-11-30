@@ -55,10 +55,15 @@ HARBOUR RUN
 - **16 to 22 s:** close-up of the brochure. John steps to Anna and looks over her shoulder.
   - **JOHN:** Eleven more clean weeks. I'll be back by six.
 - **22 to 28 s:** wide shot. John kisses Anna's forehead, takes the keys and the fob from the hook, and leaves. The fob's badge catches the light. The door closes softly.
-- **28 to 32 s:** Anna alone. She picks up the cold tea, looks at it and puts it down.
-  - **ANNA** (quietly): Eleven.
+- **28 to 32 s:** Anna alone. She picks up the cold tea, looks at it and puts it down. She looks at the closed door.
+  - **ANNA** (quietly, to the door): Be careful out there.
 
 *The scene ends on her face, with the kettle still ticking.*
+
+## Voice delivery (for the voice work)
+
+- Anna's closing line is generated slower and quieter than the others (speed 1.12, expressiveness 0.85, rhythm variation 1.0, volume 0.85), with the British female voice `en_GB-jenny_dioco-medium`.
+- The offline voices carry the words but not much feeling. Emotion comes mainly from the pace, the pauses and the volume. A paid expressive voice would give more.
 
 ## Faces (Scene 2 only)
 Priority: mouth shapes from the voice audio (rest, AI, E, O, U, MBP, FV, L); blinks every 3 to 5 s; brows (neutral, raised, drawn together); gaze that follows the target; small head turns. Scene 1 has no faces.
