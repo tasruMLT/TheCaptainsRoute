@@ -33,7 +33,7 @@ const SAMPLE_NAMES = [
   "wave_1", "wave_2", "wave_3", "thunder", "rain_loop",
   "cannon_fire", "hit_ship", "hit_rock", "ship_sink", "explosion",
   "missile_launch", "bubbles", "volcano_rumble", "lava_loop", "ship_bump",
-  "level_complete", "ui_move", "ui_click", "ui_confirm", "ui_back", "ui_error"
+  "level_complete", "ui_move", "ui_click", "ui_confirm", "ui_back", "ui_error", "ship_horn"
 ];
 
 // Loads the clips in the background; until one arrives (or if it can't),
@@ -54,7 +54,7 @@ function loadSamples(ac) {
   }
 }
 
-// Plays a clip into `dest`; false when it isn't loaded (caller synthesises).
+// Plays a clip into `dest` and returns its source; false when it isn't loaded (caller synthesises).
 function sample(dest, name, o = {}) {
   const buffer = sfx.samples[name];
   if (!buffer) return false;
@@ -74,7 +74,7 @@ function sample(dest, name, o = {}) {
   g.connect(dest);
   src.start(start);
   if (o.cutAt) src.stop(start + o.cutAt + 1.6);
-  return true;
+  return src;
 }
 
 function pick(prefix, count) {
@@ -626,6 +626,58 @@ function playShipHorn() {
   tone(lp, { type: "sawtooth", from: 165, dur: 1.3, peak: 0.08, attack: 0.08 });
 }
 
+// The story's horn: a real ship's, fading in the clip itself as the phone appears.
+// It is silenced with the voices when the scene is skipped or left.
+function playStoryHorn() {
+  const bus = soundBus(undefined, undefined, 1);
+  if (!bus) return;
+  const src = sample(bus, "ship_horn");
+  if (src) storyVoicesPlaying.push(src);
+  else playShipHorn();
+}
+
+// The story's own sounds (story.js cues): the sea round the breakwater, and the
+// small sounds of the kitchen.
+function playStoryCue(cue) {
+  if (cue === "horn") return playStoryHorn();
+  if (cue === "gull") return playGull();
+  const bus = soundBus(undefined, undefined, 1);
+  if (!bus) return;
+  const now = game.audioContext.currentTime;
+  const knock = (at, freq, peak, dur = 0.12) => {
+    burst(bus, { freq, attack: 0.002, dur, peak, start: now + at });
+    tone(bus, { from: freq * 0.35, to: freq * 0.2, dur, peak: peak * 0.6, attack: 0.002, start: now + at });
+  };
+  if (cue === "wash") {
+    burst(bus, { brown: true, freq: 500, freqTo: 1100, attack: 1.2, dur: 3.2, peak: 0.22 });
+    burst(bus, { freq: 1800, freqTo: 500, attack: 0.7, dur: 2.2, peak: 0.06, start: now + 0.8 });
+  } else if (cue === "tick") {
+    tone(bus, { type: "triangle", from: 2900, to: 2200, dur: 0.045, peak: 0.07, attack: 0.001 });
+  } else if (cue === "clock") {
+    burst(bus, { filter: "bandpass", freq: 3600, q: 5, attack: 0.001, dur: 0.03, peak: 0.05 });
+  } else if (cue === "boots") {
+    // a lace pulled tight, the boot shifting on the floor
+    burst(bus, { filter: "bandpass", freq: 2200, freqTo: 3800, q: 1.5, attack: 0.05, dur: 0.28, peak: 0.07 });
+    knock(0.34, 420, 0.08);
+  } else if (cue === "buzz") {
+    // a phone on silent: two short rattles
+    for (const at of [0, 0.22]) tone(bus, { type: "square", from: 165, to: 150, dur: 0.16, peak: 0.05, attack: 0.005, start: now + at });
+  } else if (cue === "keys") {
+    for (let i = 0; i < 9; i += 1) {
+      tone(bus, { type: "triangle", from: 3200 + Math.random() * 2600, dur: 0.09, peak: 0.05, attack: 0.001, start: now + i * 0.055 + Math.random() * 0.03 });
+    }
+  } else if (cue === "doorOpen") {
+    knock(0, 900, 0.07, 0.07);
+    tone(bus, { type: "sawtooth", from: 190, to: 260, dur: 0.45, peak: 0.015, attack: 0.1, start: now + 0.08 });
+  } else if (cue === "step") {
+    knock(0, 320, 0.13);
+  } else if (cue === "doorClose") {
+    // softly: the leaf meets the frame, then the latch
+    knock(0, 240, 0.2, 0.2);
+    knock(0.12, 1500, 0.07, 0.05);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Weather and nature
 // ---------------------------------------------------------------------------
@@ -1122,6 +1174,15 @@ function loadStoryVoices(files) {
         storyVoices[file].level = loudnessCurve(buffer);
       })
       .catch(() => {});
+    // only the kitchen's lines have faces to move (the seawall has none)
+    if (file.startsWith("flat-")) {
+      fetch(`assets/audio/story/${file}.visemes.json`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data) storyVoices[file].shapes = data.shapes;
+        })
+        .catch(() => {});
+    }
   }
 }
 
@@ -1153,6 +1214,14 @@ function storyVoiceLevel(file, at) {
   if (!v || !v.level) return null;
   const i = Math.floor(at * STORY_LEVEL_RATE);
   return i >= 0 && i < v.level.length ? v.level[i] : 0;
+}
+
+// The mouth shape `at` seconds into a line, timed from its phonemes; null until the timeline loads.
+function storyVisemeAt(file, at) {
+  const v = storyVoices[file];
+  if (!v || !v.shapes) return null;
+  for (const [from, to, shape] of v.shapes) if (at >= from && at < to) return shape;
+  return "rest";
 }
 
 function playStoryVoice(file, who) {

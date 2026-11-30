@@ -1,4 +1,7 @@
 dist/
+# development tooling only: downloaded voice models and Python caches
+tools/voices/
+__pycache__/
 tests/node_modules/
 tests/test-results/
 tests/playwright-report/

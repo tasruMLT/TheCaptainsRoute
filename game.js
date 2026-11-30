@@ -1,6 +1,6 @@
 // Shown in the Settings menu. Bump it with each release so players (and
 // bug reports) can tell which build is running.
-const GAME_VERSION = "2.143.0";
+const GAME_VERSION = "2.147.9";
 
 const canvas = document.getElementById("gameCanvas");
 if (!(canvas instanceof HTMLCanvasElement)) {
@@ -27,6 +27,11 @@ const HEIGHT = canvas.height;
 const WORLD_SCALE = 3;
 const WORLD_W = WIDTH * WORLD_SCALE;
 const WORLD_H = HEIGHT * WORLD_SCALE;
+// Free Play's sea is a donut (sea.js): this much open water, the longest lookout sight, lies round that map, and a
+// ship leaving one side comes back in from the other.
+const SEA_MARGIN = 1050;
+const SEA_W = WORLD_W + 2 * SEA_MARGIN;
+const SEA_H = WORLD_H + 2 * SEA_MARGIN;
 
 // The 3D world view. render3d.js fills this in and sets active once WebGL is
 // running; until then (or if 3D can't start) the classic 2D drawing is used.
@@ -117,11 +122,13 @@ function updateView2d() {
   const moored = game.harbourShip;
   const f = moored ? { x: moored.x, y: moored.y, spanX: 0, spanY: 0, inWorld: true } : cameraFocus();
   let scale = Math.min(1, WIDTH / (f.spanX + 500), HEIGHT / (f.spanY + 360));
-  if (!f.inWorld) scale = Math.min(WIDTH / WORLD_W, HEIGHT / WORLD_H);
+  const span = seaSpan();
+  if (!f.inWorld) scale = Math.min(WIDTH / span.w, HEIGHT / span.h);
   const halfW = WIDTH / (2 * scale);
   const halfH = HEIGHT / (2 * scale);
-  const tx = halfW * 2 >= WORLD_W ? WORLD_W / 2 : clamp(f.x, halfW, WORLD_W - halfW);
-  const ty = halfH * 2 >= WORLD_H ? WORLD_H / 2 : clamp(f.y, halfH, WORLD_H - halfH);
+  const free = f.inWorld && seaWraps(); // no edge for the camera to stop at
+  const tx = free ? f.x : halfW * 2 >= span.w ? WORLD_W / 2 : clamp(f.x, span.x + halfW, span.x + span.w - halfW);
+  const ty = free ? f.y : halfH * 2 >= span.h ? WORLD_H / 2 : clamp(f.y, span.y + halfH, span.y + span.h - halfH);
   view2d.x += (tx - view2d.x) * 0.15;
   view2d.y += (ty - view2d.y) * 0.15;
   view2d.scale += (scale - view2d.scale) * 0.15;
@@ -361,12 +368,14 @@ const WATER_SPOUT_DAMAGE = { fair: 22, strong: 75 }; // hull per second inside i
 const WATER_SPOUT_FORM = { fair: 10, strong: 5 }; // s for the cloud to build before the funnel drops
 const FAIR_SPOUT_MAX_WIND = 14; // knots: fair-weather spouts need a light wind
 
-function windKnots() {
-  return Math.hypot(game.wind.x, game.wind.y) * WIND_KNOTS_PER_UNIT;
+// The wind's strength: the weather's as a whole, or at a point.
+function windKnots(at) {
+  const wind = at ? windAt(at) : game.wind;
+  return Math.hypot(wind.x, wind.y) * WIND_KNOTS_PER_UNIT;
 }
 
 function stormsInPlay() {
-  return dynamicDangers.filter((dz) => dz.kind === "storm" && dz.arriveIn <= 0 && dz.x > 60 && dz.x < WORLD_W - 60 && dz.y > 60 && dz.y < WORLD_H - 60 && dz.rain > 0.3);
+  return dynamicDangers.filter((dz) => dz.kind === "storm" && dz.arriveIn <= 0 && (seaWraps() || (dz.x > 60 && dz.x < WORLD_W - 60 && dz.y > 60 && dz.y < WORLD_H - 60)) && dz.rain > 0.3);
 }
 
 function launchWaterSpout(kind, storm) {
@@ -447,7 +456,7 @@ function updateWaterSpout(dt) {
   waterSpout.life += dt;
   const storm = waterSpout.parent;
   if (waterSpout.kind === "strong" && storm) {
-    if (!storm || storm.arriveIn > 0 || storm.x < -storm.r || storm.x > WORLD_W + storm.r || storm.y < -storm.r || storm.y > WORLD_H + storm.r) {
+    if (storm.arriveIn > 0 || (!seaWraps() && (storm.x < -storm.r || storm.x > WORLD_W + storm.r || storm.y < -storm.r || storm.y > WORLD_H + storm.r))) {
       endWaterSpout();
       return;
     }
@@ -463,7 +472,7 @@ function updateWaterSpout(dt) {
     waterSpout.y = c.y;
     // a tempest breaking up (strong spout), or a strong wind (fair-weather spout), ends it
     const gone = waterSpout.kind === "strong" ? tempest.intensity < 0.4 : windKnots() > FAIR_SPOUT_MAX_WIND * 1.6;
-    if (gone || c.x < -60 || c.x > WORLD_W + 60 || c.y < -60 || c.y > WORLD_H + 60) {
+    if (gone || (!seaWraps() && (c.x < -60 || c.x > WORLD_W + 60 || c.y < -60 || c.y > WORLD_H + 60))) {
       endWaterSpout();
       return;
     }
@@ -518,8 +527,8 @@ const SEA_STORM_KNOTS = 32; // wind that raises a full storm sea: a gale (the se
 const SEA_CALM_TIME = 40; // seconds for a big sea to die down once the wind has dropped (it builds faster than it calms)
 const WIND_SWELL_MAX = 0.9; // a gale raises the swell height by up to this much more
 const STORM_SEA = 1; // roughness in a storm cell
-const STORM_SEA_REACH = 380; // how far past a storm's edge its seas still run
-const SEA_BUILD_TIME = 6; // seconds for the sea to catch up with the weather
+const STORM_SEA_REACH = 450; // how far past a storm's edge its seas still run
+const SEA_BUILD_TIME = 14; // seconds for the sea to catch up with the weather
 const SEA_SETS = [0.45, 1.7]; // random swell range, smallest to biggest
 const SEA_SET_TIME = [6, 22]; // seconds before the swell turns towards a new size
 const STORM_SWELL_BOOST = 0.9; // a passing storm raises the swell by up to 90% more
@@ -601,7 +610,8 @@ function resetTsunami() {
 function launchTsunami() {
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const [dirX, dirY] = dirs[Math.floor(Math.random() * dirs.length)];
-  const corners = [0, WORLD_W * dirX, WORLD_H * dirY, WORLD_W * dirX + WORLD_H * dirY];
+  const span = seaSpan();
+  const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => (span.x + i * span.w) * dirX + (span.y + j * span.h) * dirY);
   tsunami.dirX = dirX;
   tsunami.dirY = dirY;
   tsunami.front = Math.min(...corners) - 30;
@@ -653,8 +663,8 @@ function updateTsunami(dt) {
     if (shipFacesTsunami(ship)) {
       // Rode over the crest: a jolt and a shove, but still afloat.
       damageShip(ship, 6 * game.settings.hazardScale, "rode over tsunami");
-      ship.x = clamp(ship.x + tsunami.dirX * 30, 10, WORLD_W - 10);
-      ship.y = clamp(ship.y + tsunami.dirY * 30, 10, WORLD_H - 10);
+      ship.x = edgeClamp(ship.x + tsunami.dirX * 30, 10, WORLD_W - 10);
+      ship.y = edgeClamp(ship.y + tsunami.dirY * 30, 10, WORLD_H - 10);
       if (ship.isHuman) setUiMessage(`${ship.playerName || "Ship"} rode over the tsunami!`);
     } else {
       damageShip(ship, 100, "capsized broadside by tsunami", true);
@@ -2012,8 +2022,9 @@ const CARRACK_CLOSEST = 65; // degrees off the wind: nearer than this she is aba
 const CARRACK_GHOSTING = 0.1; // the least drive: she still creeps, so no calm traps her
 
 function carrackWind(ship) {
-  const speed = Math.hypot(game.wind.x, game.wind.y);
-  const rel = normalizeAngle(Math.atan2(-game.wind.y, -game.wind.x) - ship.angle); // where it comes from, + to starboard
+  const wind = windAt(ship);
+  const speed = Math.hypot(wind.x, wind.y);
+  const rel = normalizeAngle(Math.atan2(-wind.y, -wind.x) - ship.angle); // where it comes from, + to starboard
   const off = Math.abs((rel * 180) / Math.PI);
   const strength = clamp((speed - CARRACK_NO_WIND) / (CARRACK_FULL_WIND - CARRACK_NO_WIND), 0, 1);
   const point = off < CARRACK_CLOSEST ? 0
@@ -3416,6 +3427,9 @@ function buildHazards() {
       x: STORM_PARKED,
       y: STORM_PARKED,
       r,
+      fullR: r,
+      strength: 0,
+      age: 0,
       arriveIn: randomInterval(STORM_ARRIVAL),
       kind: "storm",
       vx: 0,
@@ -3827,7 +3841,7 @@ function applyMovement(ship, input, dt) {
     ship.thrusters.stern = clamp((input.thrust || 0) - steer, -1, 1) * power;
   }
   ship.speed *= turnSpeedKeep(ship, yaw, dt);
-  const following = Math.max(0, Math.cos(ship.angle - Math.atan2(game.wind.y, game.wind.x))); // 1 = wind dead astern
+  const following = Math.max(0, Math.cos(ship.angle - Math.atan2(windAt(ship).y, windAt(ship).x))); // 1 = wind dead astern
   const drive = 1 + 0.1 * crewSkill(ship, "engineer") + 0.1 * crewSkill(ship, "sails") * following;
   // The carrack has no engine: what the sails make of the wind is all her drive.
   const sails = ship.category === "Carrack" ? carrackWind(ship).power : 1;
@@ -3855,14 +3869,15 @@ function applyMovement(ship, input, dt) {
   const inBasin = !!berthedHarbour(ship);
   const handled = (1 - 0.25 * crewSkill(ship, "helm")) * (1 - 0.5 * crewSkill(ship, "sails"));
   const drift = inPort ? 0 : (1 - ship.windResistance) * (1 - 0.4 * (ship.foilLift || 0)) * (inBasin ? HARBOUR_WIND_SHELTER : 1) * handled;
-  ship.x += game.wind.x * drift * dt;
-  ship.y += game.wind.y * drift * dt;
+  const wind = windAt(ship);
+  ship.x += wind.x * drift * dt;
+  ship.y += wind.y * drift * dt;
   if (inBasin) applyHarbourSwell(ship, dt);
   updateFoilLift(ship);
 
   const freeX = ship.x;
   const freeY = ship.y;
-  if (!stillEntering(ship, 10)) {
+  if (!seaWraps() && !stillEntering(ship, 10)) {
     ship.x = clamp(ship.x, 10, WORLD_W - 10);
     ship.y = clamp(ship.y, 10, WORLD_H - 10);
   }
@@ -4256,6 +4271,8 @@ function putStormUpwind(dz, ux, uy, margin) {
   dz.y = py - uy * back;
 }
 
+const STORM_FADE = 20; // s a storm cell takes to build up on arrival and to die away
+
 function updateDynamicDangers(dt) {
   const w = Math.hypot(game.wind.x, game.wind.y) || 1;
   const ux = game.wind.x / w;
@@ -4264,7 +4281,10 @@ function updateDynamicDangers(dt) {
     if (dz.arriveIn > 0) {
       // Still waiting, parked far off the map (beyond its haze and seas).
       dz.arriveIn -= dt;
-      if (dz.arriveIn <= 0) putStormUpwind(dz, ux, uy, dz.r + 200);
+      if (dz.arriveIn <= 0) {
+        putStormUpwind(dz, ux, uy, dz.r + 200);
+        Object.assign(dz, { age: 0, strength: 0, rain: 0 });
+      }
       continue;
     }
     dz.vx = ux * dz.pace;
@@ -4272,10 +4292,17 @@ function updateDynamicDangers(dt) {
     dz.x += dz.vx * dt;
     dz.y += dz.vy * dt;
 
+    // It builds up as it arrives and dies away at the end: on the donut after one crossing of the sea, in a
+    // mission as it blows off the map.
+    dz.age += dt;
     const m = dz.r + 200;
-    if (dz.x < -m || dz.x > WORLD_W + m || dz.y < -m || dz.y > WORLD_H + m) {
-      // blown off the sea: fine weather for a spell, then it comes back in upwind
+    const left = seaWraps() ? SEA_W / dz.pace - dz.age : dz.x < -m || dz.x > WORLD_W + m || dz.y < -m || dz.y > WORLD_H + m ? 0 : Infinity;
+    dz.strength = smooth01(Math.min(dz.age, left) / STORM_FADE);
+    dz.r = dz.fullR * (0.4 + 0.6 * dz.strength);
+    if (left <= 0) {
+      // gone: fine weather for a spell, then it comes back in upwind
       dz.arriveIn = randomInterval(STORM_RETURN);
+      dz.r = dz.fullR;
       dz.x = STORM_PARKED;
       dz.y = STORM_PARKED;
     }
@@ -4285,15 +4312,15 @@ function updateDynamicDangers(dt) {
       dz.rainTarget = 0.25 + Math.random() * 0.75;
       dz.rainTimer = randomInterval(STORM_RAIN_SPELL);
     }
-    dz.rain += (dz.rainTarget - dz.rain) * Math.min(1, dt / 3);
+    dz.rain += (dz.rainTarget * dz.strength - dz.rain) * Math.min(1, dt / 3);
   }
 }
 
 // Wave height grows with the square of the wind speed (a fully developed sea:
 // significant height ~ 0.025 x wind^2), so a gust barely moves it but a gale
 // builds a heavy sea. Near a storm cell the sea runs high. The sea builds and
-// eases off over a few seconds instead of jumping with every gust. The 3D
-// sea is one shared sea, so it follows the roughest water any player is in.
+// eases off gradually instead of jumping with every gust. This is the weather
+// as a whole; seaAt (sea.js) gives the water at any one place.
 function windSea() {
   const windKn = Math.hypot(game.wind.x, game.wind.y) * WIND_KNOTS_PER_UNIT;
   return SEA_SWELL_FLOOR + (windKn / SEA_STORM_KNOTS) ** 2;
@@ -4301,13 +4328,7 @@ function windSea() {
 
 // 0..1: how close the nearest storm is (1 under it, 0 past its seas' reach).
 function stormNearness(x, y) {
-  let near = tempest.intensity; // a tempest covers the whole sea
-  for (const dz of dynamicDangers) {
-    if (dz.kind !== "storm") continue;
-    const edge = clamp((Math.hypot(x - dz.x, y - dz.y) - dz.r) / STORM_SEA_REACH, 0, 1);
-    near = Math.max(near, 1 - edge * edge * (3 - 2 * edge));
-  }
-  return near;
+  return Math.max(tempest.intensity, stormCellNearness(x, y)); // a tempest covers the whole sea
 }
 
 // Swell height factor from the wind: little below about 8 knots, up to nearly double in a gale.
@@ -4317,8 +4338,7 @@ function windSwell() {
 }
 
 function updateSeaState(dt) {
-  let near = 0;
-  for (const ship of humanShips()) near = Math.max(near, stormNearness(ship.x, ship.y));
+  const near = tempest.intensity;
   const shelter = game.mission ? game.mission.calm : 1; // rivers and fjords stay calmer
   const target = clamp(Math.max(windSea(), STORM_SEA * near), 0, 1) * shelter;
   // The sea builds quickly with the wind and dies down slowly after it.
@@ -4358,17 +4378,17 @@ function applyHarbourSwell(ship, dt) {
 function applySeaPush(ship, dt) {
   if (safeInHarbour(ship)) return;
   // the same (smoothed) sea the 3D view draws, so the push builds and fades with the waves
-  const rough = sea.roughness;
-  const swell = sea.swell;
+  const { rough, swell } = seaAt(ship.x, ship.y);
   let force = clamp((rough - 0.3) / 0.7, 0, 1) * swell * (1 - ship.windResistance);
   if (ship.owned && ship.owned.tempestScrambler) force *= 0.5;
   force *= 1 - 0.4 * crewSkill(ship, "helm");
   if (force <= 0) return;
 
-  const dirX = Math.cos(SEA_WAVE_DIR);
-  const dirY = Math.sin(SEA_WAVE_DIR);
-  const k = (Math.PI * 2) / SEA_WAVE_LEN;
-  const phase = k * (dirX * ship.x + dirY * ship.y) - Math.sqrt(9.8 * k) * game.elapsed;
+  const wave = seaWaveVector(SEA_WAVE_DIR, SEA_WAVE_LEN);
+  const k = Math.hypot(wave.x, wave.y);
+  const dirX = wave.x / k;
+  const dirY = wave.y / k;
+  const phase = wave.x * (ship.x - WORLD_W / 2) + wave.y * (ship.y - WORLD_H / 2) - Math.sqrt(9.8 * k) * game.elapsed;
   const crest = Math.sin(phase); // +1 on a crest, -1 in a trough
   const rel = normalizeAngle(SEA_WAVE_DIR - ship.angle); // where the sea comes at the hull from
 
@@ -4392,14 +4412,14 @@ function updateWind(dt) {
   const dir = game.windDir + WIND_VEER * Math.sin(t * 0.05) * Math.sin(t * 0.017 + 1.3);
   // a tempest brings a gale (after the rain has set in)
   const gale = 1 + 0.8 * clamp((tempest.intensity - 0.15) / 0.85, 0, 1);
-  const speed = game.windBase * (1 + 0.22 * Math.sin(t * 0.31) + 0.1 * Math.sin(t * 1.13 + 0.7)) * game.settings.windScale * gale;
-  game.wind.x += (Math.cos(dir) * speed - game.wind.x) * Math.min(1, dt * 1.6);
-  game.wind.y += (Math.sin(dir) * speed - game.wind.y) * Math.min(1, dt * 1.6);
+  const speed = game.windBase * (1 + 0.14 * Math.sin(t * 0.17) + 0.05 * Math.sin(t * 0.61 + 0.7)) * game.settings.windScale * gale;
+  game.wind.x += (Math.cos(dir) * speed - game.wind.x) * Math.min(1, dt * 0.5);
+  game.wind.y += (Math.sin(dir) * speed - game.wind.y) * Math.min(1, dt * 0.5);
   // the wind speed is logged every second (knots), for the bridge's wind instrument and its trend graph
   if (!game.windLog) game.windLog = [];
   if (t - (game.windLogAt || -9) >= 1) {
     game.windLogAt = t;
-    const kn = windKnots();
+    const kn = windKnots(game.player1);
     game.windLog.push(kn);
     if (game.windLog.length > 90) game.windLog.shift();
     game.windMax = Math.max(game.windMax || 0, kn);
@@ -4783,7 +4803,8 @@ function updateIcebergs(dt) {
       const ny = dy / d;
 
       // Only the wind component blowing away from the volcano can free it.
-      const windAway = game.wind.x * nx + game.wind.y * ny;
+      const wind = windAt(hz);
+      const windAway = wind.x * nx + wind.y * ny;
       if (windAway > 0) {
         hz.x += nx * windAway * 0.55 * dt;
         hz.y += ny * windAway * 0.55 * dt;
@@ -4791,15 +4812,16 @@ function updateIcebergs(dt) {
         if (Math.hypot(hz.x - volcano.x, hz.y - volcano.y) > minDist + 2) {
           hz.stuck = false;
           hz.stuckVolcano = null;
-          hz.vx = game.wind.x;
-          hz.vy = game.wind.y;
+          hz.vx = wind.x;
+          hz.vy = wind.y;
         }
       }
       continue;
     }
 
-    hz.x += (hz.vx + game.wind.x * 0.55) * dt;
-    hz.y += (hz.vy + game.wind.y * 0.55) * dt;
+    const wind = windAt(hz);
+    hz.x += (hz.vx + wind.x * 0.55) * dt;
+    hz.y += (hz.vy + wind.y * 0.55) * dt;
 
     if (hz.x < 80 || hz.x > WORLD_W - 80) hz.vx *= -1;
     if (hz.y < 80 || hz.y > WORLD_H - 80) hz.vy *= -1;
@@ -4825,8 +4847,27 @@ function updateIcebergs(dt) {
 const ENTRY_OUTSIDE = 90; // how far beyond the edge they appear
 const ENTRY_CLEAR = 160; // the water this far around the entry must be clear of land
 
+// On the donut there is no edge to come in over: they appear out of sight, beyond every captain's horizon, heading
+// for one of them.
+function horizonSpawn() {
+  const humans = humanShips();
+  let p = null;
+  let from = humans[0];
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    from = humans[Math.floor(Math.random() * humans.length)];
+    const bearing = Math.random() * Math.PI * 2;
+    const range = SEA_REACH - 250 + Math.random() * 200; // deep in the distance haze
+    p = { x: from.x + Math.cos(bearing) * range, y: from.y + Math.sin(bearing) * range };
+    const spot = seaPoint(p);
+    if (humans.every((h) => seaDistance(h, p) > SEA_REACH - 300) && landClearance(spot.x, spot.y) > ENTRY_CLEAR &&
+        hazards.every((hz) => dist(spot, hz) > hz.danger + 40)) break;
+  }
+  return { x: p.x, y: p.y, angle: Math.atan2(from.y - p.y, from.x - p.x), entering: false };
+}
+
 function randomEdgeSpawn() {
   if (game.mission) return missionWaterSpawn();
+  if (seaWraps()) return horizonSpawn();
   for (let attempt = 0; attempt < 40; attempt += 1) {
     const edge = Math.floor(Math.random() * 4);
     const along = Math.random();
@@ -4954,8 +4995,8 @@ function updateUnderwaterEnemies(dt) {
     enemy.y += Math.sin(enemy.angle) * enemy.speed * dt;
     applyKnockback(enemy, dt);
     if (!stillEntering(enemy, 20)) {
-      enemy.x = clamp(enemy.x, 20, WORLD_W - 20);
-      enemy.y = clamp(enemy.y, 20, WORLD_H - 20);
+      enemy.x = edgeClamp(enemy.x, 20, WORLD_W - 20);
+      enemy.y = edgeClamp(enemy.y, 20, WORLD_H - 20);
     }
     blockEntityFromHazards(enemy);
     // Ships bounce off a submarine's hull instead of sailing through it.
@@ -5052,8 +5093,8 @@ function updatePirateRaiders(dt) {
       const awayY = raider.y - player.y;
       const awayLen = Math.hypot(awayX, awayY) || 1;
       target = {
-        x: clamp(player.x + (awayX / awayLen) * 300, 60, WORLD_W - 60),
-        y: clamp(player.y + (awayY / awayLen) * 300, 60, WORLD_H - 60)
+        x: edgeClamp(player.x + (awayX / awayLen) * 300, 60, WORLD_W - 60),
+        y: edgeClamp(player.y + (awayY / awayLen) * 300, 60, WORLD_H - 60)
       };
     } else {
       target = { x: player.x, y: player.y };
@@ -5209,7 +5250,7 @@ function pirateDangerAt(ship, px, py, t, prey, opts = {}) {
   // Map edges: not damaging, but a ship pinned on the edge is a sitting duck.
   // The cost ramps up over a wide band so the helm turns away early instead
   // of only noticing the wall when it is already scraping along it.
-  if (!opts.ignoreEdges) {
+  if (!opts.ignoreEdges && !seaWraps()) {
     const edgeMargin = 70;
     const edgeGap = Math.min(px, WORLD_W - px, py, WORLD_H - py);
     if (edgeGap < edgeMargin) {
@@ -5224,7 +5265,8 @@ function pirateDangerAt(ship, px, py, t, prey, opts = {}) {
 // of the ship's own motion, so a slow or stopped ship is blown along).
 function pirateWindDrift(ship, t) {
   const k = (1 - (ship.windResistance || 0)) * t;
-  return { x: game.wind.x * k, y: game.wind.y * k };
+  const wind = windAt(ship);
+  return { x: wind.x * k, y: wind.y * k };
 }
 
 // Pirates plan like a helmsman who knows his ship: every frame they play
@@ -5248,8 +5290,9 @@ function simulatePirateRoute(ship, s1, s2, throttle, goal, prey, options) {
   const h = { rudder: ship.helm ? ship.helm.rudder : 0, yaw: ship.helm ? ship.helm.yaw : 0 };
   const accel = ship.accel || 165;
   const windK = (1 - (ship.windResistance || 0)) * MPC_STEP;
-  const windX = game.wind.x * windK;
-  const windY = game.wind.y * windK;
+  const wind = windAt(ship);
+  const windX = wind.x * windK;
+  const windY = wind.y * windK;
   // Same engine lag as applyMovement: thrust builds up from where it is now.
   let thrust = ship.thrust || 0;
   const engineLag = ENGINE_LAG_PER_MASS * (BUMP_BODY[ship.category] || BUMP_BODY.ship).mass;
@@ -5266,8 +5309,8 @@ function simulatePirateRoute(ship, s1, s2, throttle, goal, prey, options) {
     speed = clamp(speed, -ship.maxSpeed * 0.35, ship.maxSpeed);
     const rawX = x + Math.cos(angle) * speed * MPC_STEP + windX;
     const rawY = y + Math.sin(angle) * speed * MPC_STEP + windY;
-    x = clamp(rawX, 10, WORLD_W - 10);
-    y = clamp(rawY, 10, WORLD_H - 10);
+    x = edgeClamp(rawX, 10, WORLD_W - 10);
+    y = edgeClamp(rawY, 10, WORLD_H - 10);
     // Driving into the map edge goes nowhere: without this a plan that just
     // presses against the wall looks as cheap as sailing somewhere useful.
     if (x !== rawX || y !== rawY) cost += 0.6;
@@ -5671,8 +5714,9 @@ function boardingInput(aiShip, prey, gap, dt) {
     // Anchored: kill the way on the ship and cancel the wind drift that
     // applyMovement adds after this, so it stays put beside the prey.
     aiShip.speed *= Math.pow(0.05, dt);
-    aiShip.x -= game.wind.x * (1 - (aiShip.windResistance || 0)) * dt;
-    aiShip.y -= game.wind.y * (1 - (aiShip.windResistance || 0)) * dt;
+    const wind = windAt(aiShip);
+    aiShip.x -= wind.x * (1 - (aiShip.windResistance || 0)) * dt;
+    aiShip.y -= wind.y * (1 - (aiShip.windResistance || 0)) * dt;
     return { forward: false, backward: false, left: false, right: false };
   }
 
@@ -5765,8 +5809,8 @@ function aiInput(aiShip, targetShip, dt) {
     // fighting to the last plank.
     if (hull < 0.3 && preyGap < 260) {
       goal = {
-        x: clamp(aiShip.x + (awayX / gap) * 220, 40, WORLD_W - 40),
-        y: clamp(aiShip.y + (awayY / gap) * 220, 40, WORLD_H - 40)
+        x: edgeClamp(aiShip.x + (awayX / gap) * 220, 40, WORLD_W - 40),
+        y: edgeClamp(aiShip.y + (awayY / gap) * 220, 40, WORLD_H - 40)
       };
       holdAndAim = false;
       arrive = false;
@@ -6068,12 +6112,13 @@ function updateSeaCreatures(dt) {
     const err = normalizeAngle(desired + wobble - creature.angle);
     creature.angle += clamp(err, -1.8 * dt, 1.8 * dt);
 
-    creature.x += Math.cos(creature.angle) * creature.speed * dt + game.wind.x * 0.18 * dt;
-    creature.y += Math.sin(creature.angle) * creature.speed * dt + game.wind.y * 0.18 * dt;
+    const wind = windAt(creature);
+    creature.x += Math.cos(creature.angle) * creature.speed * dt + wind.x * 0.18 * dt;
+    creature.y += Math.sin(creature.angle) * creature.speed * dt + wind.y * 0.18 * dt;
     applyKnockback(creature, dt);
     if (!stillEntering(creature, 18)) {
-      creature.x = clamp(creature.x, 18, WORLD_W - 18);
-      creature.y = clamp(creature.y, 18, WORLD_H - 18);
+      creature.x = edgeClamp(creature.x, 18, WORLD_W - 18);
+      creature.y = edgeClamp(creature.y, 18, WORLD_H - 18);
     }
     blockEntityFromHazards(creature);
     // It bounces off any hull it touches, and bites the one it touches.
@@ -6200,6 +6245,7 @@ function merchantShove(v, shy) {
   for (const s of shy) push(s.x, s.y, MERCHANT_SHY, 1.6);
   for (const hz of hazards) push(hz.x, hz.y, hz.danger + MERCHANT_SHORE, 1);
   for (const h of [HarbourA, HarbourB]) push(h.x, h.y, h.clear, 1);
+  if (seaWraps()) return { x: sx, y: sy };
   if (v.x < MERCHANT_EDGE) sx += ((MERCHANT_EDGE - v.x) / MERCHANT_EDGE) * 2;
   if (v.x > WORLD_W - MERCHANT_EDGE) sx -= ((v.x - (WORLD_W - MERCHANT_EDGE)) / MERCHANT_EDGE) * 2;
   if (v.y < MERCHANT_EDGE) sy += ((MERCHANT_EDGE - v.y) / MERCHANT_EDGE) * 2;
@@ -6250,8 +6296,8 @@ function updateMerchants(dt) {
         throttleScale: clamp(1 - Math.abs(err) / 1.6, 0.25, 1)
       }, dt);
     }
-    v.x = clamp(v.x, 10, WORLD_W - 10);
-    v.y = clamp(v.y, 10, WORLD_H - 10);
+    v.x = edgeClamp(v.x, 10, WORLD_W - 10);
+    v.y = edgeClamp(v.y, 10, WORLD_H - 10);
     blockEntityFromHazards(v);
   }
 }
@@ -7109,8 +7155,8 @@ function deterredGoal(pirate) {
   const dy = pirate.y - from.y;
   const len = Math.hypot(dx, dy) || 1;
   return {
-    x: clamp(pirate.x + (dx / len) * 260, 40, WORLD_W - 40),
-    y: clamp(pirate.y + (dy / len) * 260, 40, WORLD_H - 40)
+    x: edgeClamp(pirate.x + (dx / len) * 260, 40, WORLD_W - 40),
+    y: edgeClamp(pirate.y + (dy / len) * 260, 40, WORLD_H - 40)
   };
 }
 
@@ -7205,11 +7251,12 @@ function updateFogBanks(dt) {
     const bank = fogBanks[i];
     bank.age += dt;
     const drift = bank.fixed ? 0 : dt;
-    bank.x += (bank.vx + game.wind.x * FOG_WIND_SHARE) * drift;
-    bank.y += (bank.vy + game.wind.y * FOG_WIND_SHARE) * drift;
+    const wind = windAt(bank);
+    bank.x += (bank.vx + wind.x * FOG_WIND_SHARE) * drift;
+    bank.y += (bank.vy + wind.y * FOG_WIND_SHARE) * drift;
     const out = bank.age - FOG_FADE - bank.hold;
     bank.density = bank.age < FOG_FADE ? smooth01(bank.age / FOG_FADE) : out < 0 ? 1 : 1 - smooth01(out / FOG_FADE);
-    const gone = bank.x < -bank.r || bank.y < -bank.r || bank.x > WORLD_W + bank.r || bank.y > WORLD_H + bank.r;
+    const gone = !seaWraps() && (bank.x < -bank.r || bank.y < -bank.r || bank.x > WORLD_W + bank.r || bank.y > WORLD_H + bank.r);
     if (out > FOG_FADE || gone) fogBanks.splice(i, 1);
   }
 }
@@ -7341,6 +7388,7 @@ function handleGameLogic(dt) {
   updateCarrierJets(dt);
   updateMission(dt);
   if (gameState !== "playing") return; // the mission ran out of time
+  wrapSea();
   updateEruptionDamage(dt);
   updateScore(dt);
   updateFloatingScores(dt);
@@ -7689,7 +7737,7 @@ function drawLava2d(hz) {
 function drawNight2d() {
   ctx.save();
   ctx.fillStyle = "rgba(4, 10, 28, 0.62)";
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  ctx.fillRect(-SEA_W, -SEA_H, 3 * SEA_W, 3 * SEA_H); // past the seam too
   ctx.globalCompositeOperation = "lighter";
   const t = performance.now() / 1000;
   const glow = (x, y, r, a) => {
@@ -7722,9 +7770,10 @@ function drawNavLights2d(ship) {
   };
   const carrack = ship.category === "Carrack";
   if (!carrack) {
-    dot(4, -8, "#ff3b30", 2.4);
-    dot(4, 8, "#38ff6a", 2.4);
-    dot(-12, 0, "#ffffff", 2);
+    const s = bumpShape(ship);
+    dot(s.off + s.h * 0.4, -s.r, "#ff3b30", 2.4);
+    dot(s.off + s.h * 0.4, s.r, "#38ff6a", 2.4);
+    dot(s.off - s.h - s.r + 2, 0, "#ffffff", 2);
   }
   if (ship.type === "pirate" || carrack) {
     const t = performance.now() / 1000;
@@ -7868,7 +7917,7 @@ function drawWaterSpout(sp) {
 // world s*dir + t*perp, so s is the same coordinate updateTsunami uses.
 function drawTsunami() {
   if (tsunami.state === "dormant") return;
-  const span = Math.hypot(WORLD_W, WORLD_H);
+  const span = Math.hypot(SEA_W, SEA_H);
   ctx.save();
   ctx.rotate(Math.atan2(tsunami.dirY, tsunami.dirX));
 
@@ -7934,7 +7983,8 @@ function drawHarbours() {
   ctx.font = "bold 20px Segoe UI";
   for (const h of [HarbourA, HarbourB]) {
     if (h === HarbourB && !harbourBSighted()) continue;
-    const p = worldToScreen(h.x, h.y, 70);
+    const round = view3d.active && seaWraps() ? seaImageShift(h, cameraFocus()) : { x: 0, y: 0 };
+    const p = worldToScreen(h.x + round.x, h.y + round.y, 70);
     if (!p.visible) continue;
     const w = ctx.measureText(h.name).width + 18;
     const lh = 30;
@@ -7974,7 +8024,9 @@ function coastColor2d(modern) {
 }
 
 function drawHarbourDiscs() {
+  // Hidden place: Harbour B's land stays hidden until sighted.
   for (const p of HARBOUR_LAND) {
+    if (p.harbour === HarbourB && !harbourBSighted()) continue;
     landPath(p);
     ctx.fillStyle = p.kind === "coast" ? coastColor2d(LAND_COLORS_2D.coast) : LAND_COLORS_2D[p.kind];
     ctx.fill();
@@ -8063,24 +8115,30 @@ function drawShipBody(ship) {
 
   const color = ship.displayColor || (ship.type === "cruise" ? "#2f7ef7" : "#f0d034");
 
+  // The hull at the size the bump test uses (BUMP_SHAPE), so a ship is seen
+  // to touch exactly what it bumps: round stern, pointed bow.
+  const s = bumpShape(ship);
+  const stern = s.off - s.h;
+  const shoulder = s.off + s.h - s.r;
+  const bow = s.off + s.h + s.r;
   ctx.beginPath();
-  ctx.moveTo(18, 0);
-  ctx.lineTo(-13, -10);
-  ctx.lineTo(-7, 0);
-  ctx.lineTo(-13, 10);
+  ctx.arc(stern, 0, s.r, Math.PI / 2, (Math.PI * 3) / 2);
+  ctx.lineTo(shoulder, -s.r);
+  ctx.quadraticCurveTo(bow - s.r * 0.6, -s.r * 0.8, bow, 0);
+  ctx.quadraticCurveTo(bow - s.r * 0.6, s.r * 0.8, shoulder, s.r);
   ctx.closePath();
   ctx.fillStyle = color;
   ctx.fill();
 
   ctx.beginPath();
-  ctx.arc(-4, 0, 4.5, 0, Math.PI * 2);
+  ctx.arc(stern, 0, Math.min(4.5, s.r * 0.6), 0, Math.PI * 2); // the funnel, aft
   ctx.fillStyle = "#0f2434";
   ctx.fill();
   if (game.settings.nightMode && !ship.capsized) drawNavLights2d(ship);
 
   if (ship.hitFlash > 0) {
     ctx.beginPath();
-    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.arc(s.off, 0, s.h + s.r + 4, 0, Math.PI * 2);
     ctx.strokeStyle = "rgba(255, 70, 70, 0.9)";
     ctx.lineWidth = 3;
     ctx.stroke();
@@ -8657,7 +8715,7 @@ function resizeMiniMap(by) {
 }
 
 function miniMapRect() {
-  const aspect = WORLD_W / WORLD_H;
+  const aspect = seaSpan().w / seaSpan().h;
   if (mapStep === 0) {
     const h = Math.round(MAP_SMALL_W / aspect);
     return { x: WIDTH - MAP_SMALL_W - 10, y: HEIGHT - h - 10, w: MAP_SMALL_W, h };
@@ -8682,7 +8740,7 @@ function drawMapButtons() {
   ctx.textBaseline = "middle";
   ctx.font = "bold 42px Segoe UI";
   ctx.lineWidth = 1.5;
-  [["âˆ’", -1], ["+", 1]].forEach(([label, by], i) => {
+  [["−", -1], ["+", 1]].forEach(([label, by], i) => {
     const bx = x + i * (w + gap);
     const usable = by < 0 ? mapStep > 0 : mapStep < MAP_LARGEST_STEP;
     ctx.fillStyle = usable ? "rgba(10, 48, 70, 0.85)" : "rgba(40, 50, 58, 0.6)";
@@ -8700,15 +8758,19 @@ function drawMapButtons() {
 // lava on the water and the tsunami's front. (Sea monsters and submarines are
 // under water: they need Surface Radar, see drawCrewChart.)
 function drawMapDangers(mmX, mmY, mmW, mmH) {
-  const sx = mmW / WORLD_W;
-  const sy = mmH / WORLD_H;
+  const span = seaSpan();
+  const sx = mmW / span.w;
+  const sy = mmH / span.h;
+  const ox = mmX - span.x * sx; // where the map's own (0, 0) falls
+  const oy = mmY - span.y * sy;
   ctx.save();
   ctx.beginPath();
   ctx.rect(mmX, mmY, mmW, mmH);
   ctx.clip();
   const circle = (o, r) => {
     ctx.beginPath();
-    ctx.arc(mmX + o.x * sx, mmY + o.y * sy, r, 0, Math.PI * 2);
+    const p = seaPoint(o);
+    ctx.arc(ox + p.x * sx, oy + p.y * sy, r, 0, Math.PI * 2);
   };
   ctx.lineWidth = 1.5;
   ctx.fillStyle = "rgba(160, 170, 205, 0.45)";
@@ -8734,12 +8796,12 @@ function drawMapDangers(mmX, mmY, mmW, mmH) {
   if (tsunami.state !== "dormant") {
     // the front lies across the way the wave travels (held at the edge until it comes on)
     const along = tsunami.dirX !== 0;
-    const at = clamp(tsunami.front * (along ? tsunami.dirX : tsunami.dirY), 0, along ? WORLD_W : WORLD_H);
+    const at = clamp(tsunami.front * (along ? tsunami.dirX : tsunami.dirY), along ? span.x : span.y, along ? span.x + span.w : span.y + span.h);
     ctx.strokeStyle = "#ff5a4d";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(mmX + (along ? at * sx : 0), mmY + (along ? 0 : at * sy));
-    ctx.lineTo(mmX + (along ? at * sx : mmW), mmY + (along ? mmH : at * sy));
+    ctx.moveTo(along ? ox + at * sx : mmX, along ? mmY : oy + at * sy);
+    ctx.lineTo(along ? ox + at * sx : mmX + mmW, along ? mmY + mmH : oy + at * sy);
     ctx.stroke();
   }
   ctx.restore();
@@ -8748,8 +8810,11 @@ function drawMapDangers(mmX, mmY, mmW, mmH) {
 function drawMiniMap() {
   const { x: mmX, y: mmY, w: mmW, h: mmH } = miniMapRect();
 
-  const sx = mmW / WORLD_W;
-  const sy = mmH / WORLD_H;
+  const span = seaSpan();
+  const sx = mmW / span.w;
+  const sy = mmH / span.h;
+  const ox = mmX - span.x * sx; // where the map's own (0, 0) falls
+  const oy = mmY - span.y * sy;
 
   // Enlarged it is more solid, so the chart reads clearly over the view.
   ctx.fillStyle = mapStep ? "rgba(7, 24, 35, 0.8)" : "rgba(7, 24, 35, 0.54)";
@@ -8767,7 +8832,7 @@ function drawMiniMap() {
   for (const p of HARBOUR_LAND) {
     if (p.kind === "moored" || !harbours.includes(p.harbour)) continue;
     ctx.save();
-    ctx.translate(mmX, mmY);
+    ctx.translate(ox, oy);
     ctx.scale(sx, sy);
     landPath(p);
     ctx.restore();
@@ -8777,21 +8842,21 @@ function drawMiniMap() {
   ctx.restore();
   for (const h of harbours) {
     ctx.beginPath();
-    ctx.arc(mmX + h.x * sx, mmY + h.y * sy, Math.max(3, h.r * sx), 0, Math.PI * 2);
+    ctx.arc(ox + h.x * sx, oy + h.y * sy, Math.max(3, h.r * sx), 0, Math.PI * 2);
     ctx.fillStyle = h === HarbourA ? "#2f8f62" : "#3f6fb8";
     ctx.fill();
   }
 
   for (const s of game.iceSheets) {
     if (game.mission && !s.seen) continue;
-    ctx.drawImage(s.canvas, mmX + (s.x - s.r) * sx, mmY + (s.y - s.r) * sy, s.r * 2 * sx, s.r * 2 * sy);
+    ctx.drawImage(s.canvas, ox + (s.x - s.r) * sx, oy + (s.y - s.r) * sy, s.r * 2 * sx, s.r * 2 * sy);
   }
 
   const MINIMAP_HAZARD_COLORS = { island: "#7db86a", volcano: "#d2573a", iceberg: "#d5f4ff" };
   for (const hz of hazards) {
     if (game.mission && !hz.seen) continue; // not sighted yet
-    const x = mmX + hz.x * sx;
-    const y = mmY + hz.y * sy;
+    const x = ox + hz.x * sx;
+    const y = oy + hz.y * sy;
     const r = Math.max(1.5, hz.r * sx);
 
     ctx.beginPath();
@@ -8805,8 +8870,9 @@ function drawMiniMap() {
 
   // An open whirlpool: its reach as a ring with a spiral inside.
   if (whirlpool.state !== "dormant") {
-    const cx = mmX + whirlpool.x * sx;
-    const cy = mmY + whirlpool.y * sy;
+    const at = seaPoint(whirlpool);
+    const cx = ox + at.x * sx;
+    const cy = oy + at.y * sy;
     const rr = Math.max(4, whirlpool.r * sx);
     ctx.save();
     ctx.globalAlpha *= clamp((WHIRLPOOL_LIFE - whirlpool.age) / WHIRLPOOL_FADE, 0, 1); // dies away with the pool
@@ -8832,13 +8898,14 @@ function drawMiniMap() {
   const drawDot = (entity, color) => {
     if (!entity || entity.capsized) return;
     ctx.beginPath();
-    ctx.arc(mmX + entity.x * sx, mmY + entity.y * sy, (2.2 * mmW) / MAP_SMALL_W, 0, Math.PI * 2);
+    const p = seaPoint(entity);
+    ctx.arc(ox + p.x * sx, oy + p.y * sy, (2.2 * mmW) / MAP_SMALL_W, 0, Math.PI * 2);
     ctx.fillStyle = color;
     ctx.fill();
   };
 
-  drawMissionMapMarks(mmX, mmY, sx, sy);
-  drawCrewChart(mmX, mmY, sx, sy);
+  drawMissionMapMarks(ox, oy, sx, sy);
+  drawCrewChart(ox, oy, sx, sy);
   drawDot(game.player1, game.player1 && game.player1.displayColor ? game.player1.displayColor : "#2f7ef7");
   drawDot(game.player2, game.player2 && game.player2.displayColor ? game.player2.displayColor : "#ffd56a");
   drawDot(game.ai, game.ai && game.ai.displayColor ? game.ai.displayColor : "#f0d034");
@@ -8859,7 +8926,7 @@ function drawHud() {
   ctx.font = "bold 17px Segoe UI";
   ctx.fillText(`${mode === "single" ? "Single" : "Local"}  ${game.mission ? "Mission" : "Free Play"}`, 16, 29);
   ctx.fillText(`Time ${game.elapsed.toFixed(0)}s`, 178, 29);
-  ctx.fillText(`Wind ${game.wind.x.toFixed(0)},${game.wind.y.toFixed(0)}`, 278, 29);
+  ctx.fillText(`Wind ${humanShips().map((s) => windKnots(s).toFixed(0)).join(" / ")} kn`, 278, 29);
   ctx.fillText(`P1 HP ${Math.ceil(game.player1 ? game.player1.hp : 0)} | Pts ${purseFor(getProfile("p1")).points}`, 16, 54);
   if (mode === "local" && game.player2) {
     ctx.fillText(`P2 HP ${Math.ceil(game.player2.hp)} | Pts ${purseFor(getProfile("p2")).points}`, 260, 54);
@@ -9933,6 +10000,7 @@ function leaveStory() {
   stopStoryVoices();
   game.story = null;
   if (view3d.endStory) view3d.endStory();
+  canvas.style.background = ""; // the menus' own shading again
   gameState = "menu";
 }
 
@@ -9946,6 +10014,18 @@ function handleStoryKey(code) {
   else if (code === "Space" || code === "Enter") skipStoryScene();
 }
 
+// How black the screen is in the opening (0 clear, 1 black): the title card and the
+// breakwater fade in and out, the phone comes up out of black, and the flat is a cut.
+function storyBlackAt(st) {
+  const fade = (x) => clamp(x, 0, 1);
+  if (st.sceneId === "seawall") return Math.max(fade(1 - st.time / 0.8), fade((st.time - (st.seconds - 1.2)) / 1.2));
+  // The 3D picture is drawn before the story moves on, so the phone's first frame
+  // still shows the breakwater (and stays up while the phone is built): cover it.
+  if (st.sceneId === "phone") return fade((0.45 - st.time) / 0.3);
+  if (st.sceneId === "title") return 1 - Math.min(fade(st.time / 0.8), fade((st.seconds - st.time) / 0.8));
+  return 0;
+}
+
 function drawStory() {
   const story = game.story;
   if (!story) return;
@@ -9955,7 +10035,7 @@ function drawStory() {
   const st = story.update(dt);
   // each spoken line plays once, at its moment, at the sound level the player chose
   for (const voice of st.voices) playStoryVoice(voice.file, voice.who);
-  for (const cue of st.cues) if (cue === "horn") playShipHorn();
+  for (const cue of st.cues) playStoryCue(cue);
   if (story.done) {
     leaveStory();
     return;
@@ -9968,18 +10048,25 @@ function drawStory() {
     ctx.fillStyle = "#06121b";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
   }
+  const black = storyBlackAt(st);
+  // The element's background covers the whole window (the 2D layer itself is letterboxed): it
+  // replaces the menus' shading, carries the fades, and is solid behind the title card.
+  if (view3d.active) canvas.style.background = `rgba(0, 0, 0, ${st.title ? 1 : black})`;
   if (st.title) {
+    ctx.globalAlpha = 1 - black;
     ctx.textAlign = "center";
     ctx.fillStyle = "#f4fbff";
     ctx.font = "bold 72px Segoe UI";
     ctx.fillText(st.title, WIDTH / 2, HEIGHT / 2);
+    ctx.globalAlpha = 1;
   }
-  ctx.textAlign = "right";
-  ctx.fillStyle = "#bfe6f5";
-  ctx.font = "16px Segoe UI";
-  ctx.fillText(TOUCH_UI ? "Tap to skip" : "Space: skip   Esc: back", WIDTH - 24, 26);
-  // on touch screens the page's own Back button (touch controls) sends Esc, so only desktop draws one here
-  if (!TOUCH_UI) drawDockButton("Back", 20, 14, 120, 40, "rgba(24, 73, 97, 0.95)", "rgba(187, 230, 252, 0.5)", "#f3fbff", leaveStory);
+  if (!view3d.active && black > 0) {
+    ctx.globalAlpha = black;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.globalAlpha = 1;
+  }
+  // nothing else is written on screen: a tap or Space skips, Esc (or the touch Back button) leaves
   ctx.restore();
 }
 

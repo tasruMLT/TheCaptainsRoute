@@ -16,65 +16,70 @@
 
 ---
 
+## Title card
+
+**[TITLE CARD]** HARBOUR RUN, shown once at the very start for 3 seconds, fading in and out. It is not shown again before or after Scene 1.
+
+---
+
 ## Scene 1: The Seawall
 
-*Dusk. A stone seawall above a grey harbour. Container ships slide past the breakwater. A pocket radio crackles on the wall between two teenagers. TEENAGE JOHN sits with his knees up. MARCO turns a handheld game over in his hands.*
+*Dusk, 22.5 seconds. A stone seawall above a grey harbour. Two teenagers sit on the wall, as silhouettes only, with no faces: MARCO turns a handheld game over in his hands, JOHN sits with his knees up. The camera moves in on the pocket radio, then over each boy's shoulder. Gulls and the wash on the wall run under it all.*
 
-**RADIO:** *(crackling)* ...fog clearing by morning, light winds from the south-west, visibility improving after six...
+**RADIO:** *(crackling)* ...fog clearing by morning, light winds from the south-west...
 
-**MARCO:** Next year they'll have one that fits in your pocket and talks back.
+**MARCO:** Those new handhelds fit in your pocket now. Talk back, even.
 
-**JOHN:** *(not looking up)* Ships don't talk. They go places.
+**JOHN:** Ships don't talk, though. They just go.
 
-**MARCO:** And where would you go?
+**MARCO:** Go where?
 
-**JOHN:** *(watching the horizon)* Wherever the curve of the sea ends.
+**JOHN:** Anywhere past that light. Wherever the sea runs out.
 
-*A long, low horn sounds across the water. Both boys turn.*
+*A ship's horn, strong and deep like a real ship's, starts at 18.6 seconds and carries on past the end of the scene. It is lowered as the phone insert comes up. The scene fades to black over its last 1.2 seconds. No text box at any point.*
 
-**MARCO:** That one's going somewhere, all right.
+---
 
-*The ship slides behind the breakwater light. Fade to black.*
+## Phone insert: Moss
 
-**[TITLE CARD]** HARBOUR RUN
+*Between Scenes 1 and 2, 6 seconds. A dark room before dawn. Only the phone lights the scene. The camera is on John's hand and the phone, and never shows his face.*
+
+*The phone buzzes (a short double rattle, as on silent) and the screen lights. The screen goes dark and the scene cuts to the flat.*
+
+**[TEXT: MOSS]** Early start? I may have something for you.
+
+*Moss is a go-between, not the main villain: a waterfront contact who brings offers, loyal to his family and helpful to John, and not fully honest. His family is tied to the buyer's company. He threatens nobody, with violence or otherwise. The message is an ordinary offer of work: nothing about cargo, buyers or money. The illicit side only becomes clear in Scene 4 and later.*
 
 ---
 
 ## Scene 2: The Flat
 
-*Before dawn. A small kitchen. A kettle ticks as it cools. Study books are stacked on the table beside a cup of tea gone cold. On the fridge, a house brochure is held up by a magnet: a terraced house with a green door.*
+*Before dawn, 32 seconds. A small kitchen. The kettle is cooling: a faint tick now and then, never boiling. Study books are stacked on the table beside a cup of tea gone cold. On the fridge a house brochure is held by a magnet: a terraced house with a green door. The card carries no words.*
 
-*ANNA comes in wearing JOHN's work jacket over her pyjamas. JOHN is pulling on his boots by the door.*
+*0 to 4 s: the empty kitchen, the camera panning from the table to the door. JOHN walks in.*
+*4 to 10 s: ANNA comes in. JOHN bends over his left boot and laces it. The lace is drawn tight and tied by 9 s, and he stands upright at 10 s.*
 
 **ANNA:** You were up at three.
 
 **JOHN:** Four hours of reading and one of coffee. I'm fine.
 
-**ANNA:** You said that last week.
+*10 to 16 s: the two-shot, with the window behind them.*
 
-**JOHN:** And I was fine last week.
-
-*(Optional tap or click on the brochure.)*
-**[TEXT]** *Brochure: Two-bed terrace, Harbour Street. Deposit required: £24,000.*
-**[STATE]** `goal.deposit` = 2,400,000 (minor units).
-
-**ANNA:** *(nodding at the brochure)* Eleven more payments and that green door is ours.
+**ANNA:** Eleven more payments and that green door is ours.
 
 **JOHN:** Eleven more clean weeks. I'll be back by six.
 
-**ANNA:** Be back by six and mind the wet roads.
+*16 to 22 s: close on the brochure. The keys hang on the hook.*
 
-**JOHN:** I always mind the roads.
+*22 to 28 s: wide, the goodbye. He kisses her, takes the keys and fob from the hook and goes out. The door closes softly.*
 
-**ANNA:** You always say that too.
+*28 to 32 s: Anna alone with the cold tea. She lifts it, looks at it, and puts it down.*
 
-*He kisses her forehead, takes his keys from the hook, and goes out. The door closes softly. Anna picks up the cold tea, looks at it, and puts it down.*
+**ANNA:** Be careful out there!
 
-**ANNA:** *(quietly, to herself)* Eleven.
+*Fade to the depot.*
 
-**[STATE]** `flags.anna_trust` = 1.
-
-*Camera follows John to the driveway. Fade to the depot.*
+*Acting: eyes follow their targets and blink naturally, with no rolling. Anna's brows are concerned in shot 2, hopeful and lifting on "Eleven more payments", and quietly worried in shot 6. She has a small smile only at "green door". John is steady, then tired and determined over the brochure. Mouths follow the words.*
 
 ---
 
@@ -384,6 +389,7 @@ Same as above.
 
 ## Open script points
 
+0. **Cold run is the director's version:** Scenes 1 and 2 and the phone insert follow the director's corrected script and the audio in `assets/audio/story/`. The Scene 2 last line is "Be careful out there!" (approved wording pending delivery check). The brochure carries no price line. Scenes 3 and 4 are not yet built.
 1. **John's surname:** Hollin, used on the bank letter. Uncommon, and fictional as far as I know; check it against real names before release if that matters.
 2. **Deckhand:** Lee Pryce. Named in Scene 7 and in the heavy-knock beat. The name is not gendered in the script, so the voice casting decides.
 3. **Continuity fix:** the launch line in Scene 7 was marked as Dev, who is the depot dispatcher and not aboard the boat. It is now Lee Pryce.

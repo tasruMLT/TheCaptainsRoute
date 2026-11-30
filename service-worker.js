@@ -1,4 +1,4 @@
-const CACHE = "harbour-run-v135";
+const CACHE = "harbour-run-v154";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const ASSETS = [
   "./story.js",
   "./audio.js",
   "./crew.js",
+  "./sea.js",
   "./missions.js",
   "./render3d.js",
   "./vendor/three/three.module.js",
@@ -83,6 +84,7 @@ const ASSETS = [
   "./assets/audio/rain_loop.ogg",
   "./assets/audio/sea_loop.ogg",
   "./assets/audio/ship_bump.ogg",
+  "./assets/audio/ship_horn.ogg",
   "./assets/audio/ship_sink.ogg",
   "./assets/audio/thunder.ogg",
   "./assets/audio/ui_back.ogg",

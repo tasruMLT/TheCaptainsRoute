@@ -614,7 +614,8 @@ function crewCollisionWarning(ship) {
 function crewWeatherAdvice(ship) {
   const level = crewLevel(ship, "navigator");
   if (level < 1 || !ship.owned.weatherStation) return;
-  const windFrom = crewCompass(compassBearing(Math.atan2(-game.wind.y, -game.wind.x)));
+  const wind = windAt(ship);
+  const windFrom = crewCompass(compassBearing(Math.atan2(-wind.y, -wind.x)));
   const notice = level >= 4 ? 30 : 18;
   for (const dz of dynamicDangers) {
     if (!(dz.arriveIn > 0 && dz.arriveIn < notice)) continue;
@@ -672,9 +673,9 @@ function crewAdvice(ship) {
   }
 
   if (crewLevel(ship, "sails") >= 1 && !ship.anchored && !berthedHarbour(ship)) {
-    const windFrom = Math.atan2(-game.wind.y, -game.wind.x);
-    const rel = normalizeAngle(windFrom - ship.angle);
-    if (Math.abs(rel) < 0.6 && Math.hypot(game.wind.x, game.wind.y) > 12) {
+    const wind = windAt(ship);
+    const rel = normalizeAngle(Math.atan2(-wind.y, -wind.x) - ship.angle);
+    if (Math.abs(rel) < 0.6 && Math.hypot(wind.x, wind.y) > 12) {
       const side = rel > 0 ? "port" : "starboard";
       crewSay(ship, "sails", "headwind", 30, `we're head to wind, bear away to ${side} when you can.`);
     }
@@ -713,9 +714,9 @@ function crewUpdate(dt) {
 
     const moving = !ship.anchored && Math.abs(ship.speed) > 25;
     const extra = {
-      helm: moving && sea.roughness > 0.45 ? 1.5 : 0,
+      helm: moving && seaAt(ship.x, ship.y).rough > 0.45 ? 1.5 : 0,
       engineer: Math.abs(ship.speed) > ship.maxSpeed * 0.6 ? 0.5 : 0,
-      sails: moving && Math.hypot(game.wind.x, game.wind.y) > 15 ? 1 : 0,
+      sails: moving && windKnots(ship) > 15 * WIND_KNOTS_PER_UNIT ? 1 : 0,
       ice: moving && ship.ice ? 2 : 0,
       tow: ship.tow ? 2 : 0,
       pump: pumpHose(ship) ? 1.5 : 0,
@@ -729,7 +730,8 @@ function crewUpdate(dt) {
     if (ship.owned.chartPlotter) {
       ship.track ||= [];
       const last = ship.track[ship.track.length - 1];
-      if (!last || dist(ship, last) >= CREW_TRACK_STEP) ship.track.push({ x: ship.x, y: ship.y });
+      const here = seaPoint({ x: ship.x, y: ship.y });
+      if (!last || dist(here, last) >= CREW_TRACK_STEP) ship.track.push(here);
     }
     crewAdvice(ship);
   }
@@ -846,7 +848,12 @@ function drawCrewChart(mmX, mmY, sx, sy) {
       ctx.strokeStyle = ship === game.player2 ? "rgba(255, 216, 137, 0.6)" : "rgba(127, 243, 216, 0.6)";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      [...ship.track, ship].forEach((p, i) => (i ? ctx.lineTo(mmX + p.x * sx, mmY + p.y * sy) : ctx.moveTo(mmX + p.x * sx, mmY + p.y * sy)));
+      let from = null; // the line breaks where she crossed from one side of the sea to the other
+      for (const p of [...ship.track, seaPoint(ship)]) {
+        if (from && dist(from, p) < SEA_H / 2) ctx.lineTo(mmX + p.x * sx, mmY + p.y * sy);
+        else ctx.moveTo(mmX + p.x * sx, mmY + p.y * sy);
+        from = p;
+      }
       ctx.stroke();
     }
     if (ship.course && ship.owned.chartPlotter && crewLevel(ship, "navigator") >= 1) {
@@ -863,7 +870,8 @@ function drawCrewChart(mmX, mmY, sx, sy) {
         for (const e of list) {
           if (e.capsized || dist(ship, e) > CREW_RADAR_RANGE) continue;
           ctx.fillStyle = color;
-          ctx.fillRect(mmX + e.x * sx - 2.5, mmY + e.y * sy - 2.5, 5, 5);
+          const p = seaPoint(e);
+          ctx.fillRect(mmX + p.x * sx - 2.5, mmY + p.y * sy - 2.5, 5, 5);
         }
       }
     }

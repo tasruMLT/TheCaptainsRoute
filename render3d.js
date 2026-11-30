@@ -488,7 +488,7 @@ function syncEntities(map, list, create, update, dt, onRemove = null) {
 
 // ---------------------------------------------------------------------------
 // The moving sea. One wave function shapes the water mesh (in the shader)
-// and tells ships, buoys and creatures how high the water is under them (in
+// and tells ships and creatures how high the water is under them (in
 // JS), so everything rides the same waves. It sums a few long swells whose
 // height follows sea.roughness (game.js: calm -> storm) and adds the tsunami
 // as one huge swell travelling through the same water. Near land the waves
@@ -514,14 +514,20 @@ const SEA_GRAVITY = 9.8; // longer waves travel faster, as at sea
 // through, then quieter ones. The group is 8 waves long and travels at half
 // the waves' speed (deep-water group speed); its crest is this much higher.
 const SEA_GROUP = 0.35;
-// Waves fade out between these distances from the centre: just past the
-// map's corners, so the whole playing area has the full sea.
-const SEA_FADE = [Math.hypot(HALF_W, HALF_H) + 500, Math.hypot(HALF_W, HALF_H) + 1200];
+// The sea mesh travels with the view, so its size (and memory) does not grow
+// with the map: fine squares this far each way, and the waves die down between
+// the SEA_FADE distances from its middle.
+const SEA_FINE = 1600;
+const SEA_FADE = [1900, 2600];
+// Each wave train, nudged to repeat exactly across the sea (so nothing jumps at
+// the seam), with the longer pattern its groups travel in.
+const SEA_TRAINS = SEA_SWELLS.map((s) => ({ ...s, wave: seaWaveVector(s.a, s.len), group: seaWaveVector(s.a, s.len * 8) }));
+const MAX_SEA_STORMS = 8;
 const TSU_HEIGHT = 42;
 const TSU_PEAK = 25; // the crest sits this far behind the game's front line
 const TSU_BACK = 90; // long gentle back slope
 const TSU_FACE = 26; // short steep face
-const TSU_LATERAL = [2200, 3000];
+const TSU_LATERAL = [3100, 3800];
 const MAX_SHORES = 32;
 const WHIRL_DEPTH = 55; // how deep the whirlpool's bowl dips at full strength
 // The whirlpool's look: the throat (a funnel of its own, a hole in the sea
@@ -540,6 +546,9 @@ const WHIRL_LIP = 1.6;
 const WHIRL_RINGS = 0.6;
 
 const seaState = {
+  shoreHome: [], // where each shore really is (game coords): imageStatics draws it nearest the view
+  storms: Array.from({ length: MAX_SEA_STORMS }, () => new THREE.Vector4()), // x, y (game), trail x, y
+  stormPower: Array.from({ length: MAX_SEA_STORMS }, () => new THREE.Vector2()), // radius, strength
   time: 0,
   rough: 0,
   swell: 1, // game.js sea.swell: random sets, raised by a passing storm
@@ -576,6 +585,34 @@ uniform vec4 leeCircles[40];
 uniform int leeCount;
 uniform vec4 whirl;
 uniform float whirlAge;
+uniform vec2 seaCentre;
+uniform float windTime;
+uniform float seaShelter;
+uniform vec4 storms[${MAX_SEA_STORMS}];
+uniform vec2 stormPower[${MAX_SEA_STORMS}];
+uniform int stormCount;
+
+// Roughness (x) and swell height (y) at p: the same sums as seaAt in sea.js.
+vec2 seaLocal(vec2 p) {
+  vec2 q = p + vec2(${glslNum(HALF_W)}, ${glslNum(HALF_H)});
+  float gust = 0.0;
+${WIND_PATCHES.map(
+  ([nx, ny, drift, phase, weight]) =>
+    `  gust += ${glslNum(weight)} * sin(6.2831853 * (${glslNum(nx)} * q.x / ${glslNum(SEA_W)} + ${glslNum(ny)} * q.y / ${glslNum(SEA_H)}) + ${glslNum(drift)} * windTime + ${glslNum(phase)});`
+).join("\n")}
+  float f = 1.0 + ${glslNum(WIND_PATCH_SPREAD)} * gust;
+  float near = 0.0;
+  for (int i = 0; i < ${MAX_SEA_STORMS}; i++) {
+    if (i >= stormCount) break;
+    vec2 d = q - storms[i].xy;
+    vec2 tail = storms[i].zw;
+    float k = clamp(dot(d, tail) / max(dot(tail, tail), 1.0), 0.0, 1.0);
+    float edge = clamp((length(d - tail * k) - stormPower[i].x) / ${glslNum(STORM_SEA_REACH)}, 0.0, 1.0);
+    near = max(near, (1.0 - edge * edge * (3.0 - 2.0 * edge)) * (1.0 - 0.5 * k) * stormPower[i].y);
+  }
+  float rough = max(clamp(seaRough * f * f, 0.0, 1.0), ${glslNum(STORM_SEA)} * near * seaShelter);
+  return vec2(rough, seaSwell * (1.0 + ${glslNum(WIND_PATCH_SWELL)} * (f - 1.0)) * (1.0 + ${glslNum(STORM_SWELL_BOOST)} * near));
+}
 
 // How much of the tsunami reaches p: land upstream of p (towards where the wave comes from) shelters it.
 float tsunamiLee(vec2 p) {
@@ -592,14 +629,14 @@ float tsunamiLee(vec2 p) {
   return lee;
 }
 
-void swell(vec2 p, vec2 dir, float len, float amp, float sharp, inout float h, inout vec2 g) {
-  float k = 6.2831853 / len;
-  float ph = k * dot(dir, p) - sqrt(${glslNum(SEA_GRAVITY)} * k) * seaTime;
-  amp *= seaSwell * (1.0 + ${glslNum(SEA_GROUP)} * sin(0.125 * ph + 0.0625 * sqrt(${glslNum(SEA_GRAVITY)} * k) * seaTime + len));
+void swell(vec2 p, vec2 wave, vec2 group, float len, float amp, float sharp, inout float h, inout vec2 g) {
+  float om = sqrt(${glslNum(SEA_GRAVITY)} * length(wave));
+  float ph = dot(wave, p) - om * seaTime;
+  amp *= 1.0 + ${glslNum(SEA_GROUP)} * sin(dot(group, p) - 0.0625 * om * seaTime + len);
   float u = max(0.5 + 0.5 * sin(ph), 1e-4);
   float up = pow(u, sharp);
   h += amp * (2.0 * up - 1.0);
-  g += dir * (amp * sharp * pow(u, sharp - 1.0) * cos(ph) * k);
+  g += wave * (amp * sharp * pow(u, sharp - 1.0) * cos(ph));
 }
 
 // Height of the water at p, its slope, how much foam it carries, and how
@@ -610,13 +647,15 @@ void seaAt(vec2 p, out float h, out vec2 g, out float foam, out float crest) {
     if (i >= shoreCount) break;
     shore *= smoothstep(shores[i].z, shores[i].w, distance(p, shores[i].xy));
   }
-  float far = 1.0 - smoothstep(${glslNum(SEA_FADE[0])}, ${glslNum(SEA_FADE[1])}, length(p));
-  float sharp = 1.0 + 1.2 * seaRough;
+  float far = 1.0 - smoothstep(${glslNum(SEA_FADE[0])}, ${glslNum(SEA_FADE[1])}, distance(p, seaCentre));
+  vec2 local = seaLocal(p);
+  float rough = local.x;
+  float sharp = 1.0 + 1.2 * rough;
   float ha = 0.0;
   vec2 ga = vec2(0.0);
-${SEA_SWELLS.map(
+${SEA_TRAINS.map(
   (s) =>
-    `  swell(p, vec2(${glslNum(Math.cos(s.a))}, ${glslNum(Math.sin(s.a))}), ${glslNum(s.len)}, mix(${glslNum(s.calm)}, ${glslNum(s.storm)}, seaRough), sharp, ha, ga);`
+    `  swell(p, vec2(${glslNum(s.wave.x)}, ${glslNum(s.wave.y)}), vec2(${glslNum(s.group.x)}, ${glslNum(s.group.y)}), ${glslNum(s.len)}, mix(${glslNum(s.calm)}, ${glslNum(s.storm)}, rough) * local.y, sharp, ha, ga);`
 ).join("\n")}
   // A whirlpool smooths the waves inside it and pulls the water down into a
   // funnel: a wide bowl plus a narrow throat in the middle.
@@ -671,12 +710,12 @@ ${SEA_SWELLS.map(
   float breaking = smoothstep(0.5, 0.95, e) * smoothstep(-75.0, -12.0, d) * strength;
   // Whitecaps only where several swells pile up into a high crest.
   float ampSum = 0.0;
-${SEA_SWELLS.map((s) => `  ampSum += mix(${glslNum(s.calm)}, ${glslNum(s.storm)}, seaRough);`).join("\n")}
-  ampSum *= seaSwell;
-  float caps = smoothstep(0.42, 0.8, ha / ampSum) * smoothstep(0.3, 0.9, seaRough) * fa;
+${SEA_SWELLS.map((s) => `  ampSum += mix(${glslNum(s.calm)}, ${glslNum(s.storm)}, rough);`).join("\n")}
+  ampSum *= local.y;
+  float caps = smoothstep(0.42, 0.8, ha / ampSum) * smoothstep(0.3, 0.9, rough) * fa;
   // Surf: a band where the waves die down towards land.
   float band = smoothstep(0.1, 0.45, shore) * (1.0 - smoothstep(0.55, 0.9, shore));
-  float surf = band * (e * strength + 0.3 + 0.35 * seaRough);
+  float surf = band * (e * strength + 0.3 + 0.35 * rough);
   foam = clamp(breaking + caps + surf, 0.0, 1.0);
 }
 `;
@@ -691,24 +730,22 @@ function seaHeight(x, z, out = seaOut) {
     const v = s.shores[i];
     shore *= smoothstep(v.z, v.w, Math.hypot(x - v.x, z - v.y));
   }
-  const far = 1 - smoothstep(SEA_FADE[0], SEA_FADE[1], Math.hypot(x, z));
-  const sharp = 1 + 1.2 * s.rough;
+  const local = seaAt(x + HALF_W, z + HALF_H);
+  const sharp = 1 + 1.2 * local.rough;
   let h = 0;
   let gx = 0;
   let gz = 0;
-  for (const w of SEA_SWELLS) {
-    const dx = Math.cos(w.a);
-    const dz = Math.sin(w.a);
-    const k = (Math.PI * 2) / w.len;
-    const om = Math.sqrt(SEA_GRAVITY * k);
-    const ph = k * (dx * x + dz * z) - om * s.time;
-    // Same group envelope as the shader (0.125 ph + 0.0625 om t: half speed).
-    const amp = (w.calm + (w.storm - w.calm) * s.rough) * s.swell * (1 + SEA_GROUP * Math.sin(0.125 * ph + 0.0625 * om * s.time + w.len));
+  for (const w of SEA_TRAINS) {
+    const om = Math.sqrt(SEA_GRAVITY * Math.hypot(w.wave.x, w.wave.y));
+    const ph = w.wave.x * x + w.wave.y * z - om * s.time;
+    // Same group envelope as the shader (it travels at half the waves' speed).
+    const group = Math.sin(w.group.x * x + w.group.y * z - 0.0625 * om * s.time + w.len);
+    const amp = (w.calm + (w.storm - w.calm) * local.rough) * local.swell * (1 + SEA_GROUP * group);
     const u = Math.max(0.5 + 0.5 * Math.sin(ph), 1e-4);
     h += amp * (2 * Math.pow(u, sharp) - 1);
-    const sl = amp * sharp * Math.pow(u, sharp - 1) * Math.cos(ph) * k;
-    gx += dx * sl;
-    gz += dz * sl;
+    const sl = amp * sharp * Math.pow(u, sharp - 1) * Math.cos(ph);
+    gx += w.wave.x * sl;
+    gz += w.wave.y * sl;
   }
   const wv = s.whirl;
   const wdx = x - wv.x;
@@ -716,7 +753,7 @@ function seaHeight(x, z, out = seaOut) {
   const wl = Math.max(Math.hypot(wdx, wdz), 0.001);
   const wq = wl / Math.max(wv.z, 1);
   const wIn = wv.w * (1 - Math.min(wq, 1));
-  const fa = far * shore * (1 - (0.6 * wIn * wIn) / Math.max(wv.w, 0.001));
+  const fa = shore * (1 - (0.6 * wIn * wIn) / Math.max(wv.w, 0.001));
   h *= fa;
   gx *= fa;
   gz *= fa;
@@ -783,8 +820,8 @@ function seaAxis(inner) {
 }
 
 function seaGeometry() {
-  const xs = seaAxis(HALF_W + 700);
-  const zs = seaAxis(HALF_H + 700);
+  const xs = seaAxis(SEA_FINE);
+  const zs = seaAxis(SEA_FINE);
   // A plane in X/Y (the Water mirror expects that; it is laid flat by a
   // -90 degree turn about X, which sends local y to world -z).
   const geo = new THREE.PlaneGeometry(1, 1, xs.length - 1, zs.length - 1);
@@ -816,6 +853,12 @@ function makeWavesMoving(material) {
   u.whirlSpin = { value: 1 };
   u.whirlAngle = { value: 0 };
   u.whirlAge = { value: -1 };
+  u.seaCentre = { value: new THREE.Vector2() };
+  u.windTime = { value: 0 };
+  u.seaShelter = { value: 1 };
+  u.storms = { value: seaState.storms };
+  u.stormPower = { value: seaState.stormPower };
+  u.stormCount = { value: 0 };
   u.gorge = { value: new THREE.Vector4() }; // the pit below a waterfall: lip x, z, downstream x, z
   u.gorgeSize = { value: new THREE.Vector2() }; // half width, length (0: none)
   u.foamColor = { value: new THREE.Color(1.25, 1.35, 1.4) };
@@ -946,7 +989,9 @@ function updateSea(dt) {
 
   let n = 0;
   const add = (x, y, inner, outer) => {
-    if (n < MAX_SHORES) s.shores[n++].set(x - HALF_W, y - HALF_H, inner, outer);
+    if (n >= MAX_SHORES) return;
+    s.shoreHome[n] = { x, y };
+    s.shores[n++].set(x - HALF_W, y - HALF_H, inner, outer);
   };
   for (const hz of hazards) add(hz.x, hz.y, hz.r, (hz.danger || hz.r) + 70);
   // The harbour land shelters its basin: calm water inside the breakwaters.
@@ -971,9 +1016,24 @@ function updateSea(dt) {
     s.whirlAngle += dt * (0.6 + 2.4 * wp.strength);
   }
 
+  let m = 0;
+  let stormRough = 0;
+  for (const dz of dynamicDangers) {
+    if (dz.kind !== "storm" || dz.arriveIn > 0 || m >= MAX_SEA_STORMS) continue;
+    s.storms[m].set(dz.x, dz.y, -(dz.vx || 0) * STORM_WAKE_TIME, -(dz.vy || 0) * STORM_WAKE_TIME);
+    s.stormPower[m].set(dz.r, dz.strength ?? 1);
+    stormRough = Math.max(stormRough, dz.strength ?? 1);
+    m += 1;
+  }
+  water.material.uniforms.stormCount.value = m;
+  water.material.uniforms.windTime.value = game.elapsed || 0;
+  water.material.uniforms.seaShelter.value = game.mission ? game.mission.calm : 1;
+
+  // how high the highest water anywhere may stand: for things drawn just over the sea
+  const roughest = Math.max(clamp(s.rough * (1 + WIND_PATCH_SPREAD) ** 2, 0, 1), stormRough);
   let calmSum = 0;
-  for (const w of SEA_SWELLS) calmSum += w.calm + (w.storm - w.calm) * s.rough;
-  s.lift = calmSum * 0.7 * s.swell * (1 + SEA_GROUP);
+  for (const w of SEA_SWELLS) calmSum += w.calm + (w.storm - w.calm) * roughest;
+  s.lift = calmSum * 0.7 * s.swell * (1 + WIND_PATCH_SWELL * WIND_PATCH_SPREAD) * (1 + STORM_SWELL_BOOST * stormRough) * (1 + SEA_GROUP);
 
   const u = water.material.uniforms;
   u.seaTime.value = s.time;
@@ -988,6 +1048,51 @@ function updateSea(dt) {
   s.whirlAge = wp.state === "dormant" ? -1 : wp.age;
   u.whirlAge.value = s.whirlAge;
   updateWhirlVisuals(dt);
+}
+
+// Moves the sea mesh under what is being looked at (by whole fine squares, so
+// the waves don't swim on it).
+// What a view is watching, in game coordinates.
+function watchedBy(cam) {
+  return cam === camera2 ? game.player2 : chaseShip() || cameraFocus();
+}
+
+const NO_SHIFT = { x: 0, y: 0 };
+
+// The land and ice that never move are drawn on whichever copy of the donut sea
+// lies nearest what the view watches, so they are there to be seen across the
+// seam. null (menus, the story) puts them back.
+function imageStatics(watched) {
+  const wraps = !!watched && seaWraps() && cameraFocus().inWorld;
+  const shiftFor = (at) => (wraps ? seaImageShift(at, watched) : NO_SHIFT);
+  for (const e of harbourEras) {
+    const s = shiftFor(harbourPoint(e.h, 100, 100)); // about the middle of its land
+    for (const o of [e.root, e.old, e.xmas?.X, e.oldXmas?.X]) {
+      if (!o) continue;
+      const home = (o.userData.home ||= o.position.clone());
+      o.position.set(home.x + s.x, home.y, home.z + s.y);
+    }
+  }
+  for (const objects of [hazardObjects, iceSheetObjects, lavaPoolObjects]) {
+    for (const [thing, o] of objects) {
+      const s = shiftFor(thing);
+      o.root.position.x = thing.x - HALF_W + s.x;
+      o.root.position.z = thing.y - HALF_H + s.y;
+    }
+  }
+  // the calm water round the land goes with it
+  for (let i = 0; i < seaState.shoreCount; i++) {
+    const home = seaState.shoreHome[i];
+    const s = shiftFor(home);
+    seaState.shores[i].x = home.x - HALF_W + s.x;
+    seaState.shores[i].y = home.y - HALF_H + s.y;
+  }
+}
+
+function centreSea(at) {
+  water.position.x = Math.round(at.x / 10) * 10;
+  water.position.z = Math.round(at.z / 10) * 10;
+  water.material.uniforms.seaCentre.value.set(at.x, at.z);
 }
 
 // ---------------------------------------------------------------------------
@@ -4197,11 +4302,11 @@ function drawConningScreen(nav, ship, own) {
   }
   ibDial(g, 175, 304, 32, "RUD", 0.5 + rudder * 0.5);
   ibReadouts(g, 372, [
-    ["HDG", `${bearingText(heading)}ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°`],
+    ["HDG", `${bearingText(heading)}°`],
     ["STW kn", ((ship.speed / ship.maxSpeed) * topKnots).toFixed(1)],
     ["SOG kn", ((speedOver / ship.maxSpeed) * topKnots).toFixed(1)],
-    ["COG", moving ? `${bearingText(course)}ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°` : "---"],
-    ["ROT ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°/s", `${nav.turn > 0.5 ? "S " : nav.turn < -0.5 ? "P " : ""}${Math.abs(nav.turn).toFixed(0)}`]
+    ["COG", moving ? `${bearingText(course)}°` : "---"],
+    ["ROT °/s", `${nav.turn > 0.5 ? "S " : nav.turn < -0.5 ? "P " : ""}${Math.abs(nav.turn).toFixed(0)}`]
   ]);
   tex.needsUpdate = true;
 }
@@ -4261,9 +4366,10 @@ function radarPaint(nav, ship, from, to) {
   const solids = hazards.filter((hz) => near(hz, hz.r));
   const rain = dynamicDangers.filter((dz) => dz.kind === "storm" && dz.arriveIn <= 0 && near(dz, dz.r));
   const ice = game.iceSheets.filter((s) => near(s, s.r * 1.3));
-  const rough = clamp(sea.roughness, 0, 1);
+  const rough = seaAt(ship.x, ship.y).rough;
   const clutter = 50 + 260 * rough; // how far out the waves return echoes
-  const upwind = Math.atan2(-game.wind.y, -game.wind.x);
+  const wind = windAt(ship);
+  const upwind = Math.atan2(-wind.y, -wind.x);
   const dot = (a, d, color, size) => {
     g.fillStyle = color;
     g.fillRect(mid + Math.cos(a) * d * px - size / 2, mid + Math.sin(a) * d * px - size / 2, size, size);
@@ -4327,10 +4433,6 @@ function radarPaint(nav, ship, from, to) {
     g.ellipse(mid + Math.cos(hit.a) * hit.d * px, mid + Math.sin(hit.a) * hit.d * px, 1.8 * size, 3.2 * size, hit.a, 0, turn);
     g.fill();
   };
-  for (const b of buoys) {
-    const hit = sweptAt(b.x + HALF_W, b.z + HALF_H);
-    if (hit) blob(hit, 0.6, 0.75);
-  }
   // sea creatures and periscopes only show now and then
   for (const c of game.seaCreatures) {
     const hit = sweptAt(c.x, c.y);
@@ -4464,7 +4566,7 @@ function drawRadarScreen(nav, ship, own, t) {
   const nm = (units) => (units / NAV_NM).toFixed(2);
   ibReadouts(g, 390, [
     ["TGT RNG", shown ? nm(shown.range) : "--"],
-    ["TGT BRG", shown ? `${bearingText(shown.bearing)}ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°` : "--"],
+    ["TGT BRG", shown ? `${bearingText(shown.bearing)}°` : "--"],
     ["CPA NM", shown ? nm(shown.cpa) : "--"],
     ["TCPA", shown && shown.tcpa > 0.5 && shown.tcpa < 600 ? `${Math.round(shown.tcpa)} s` : "--"],
     ["TARGETS", String(targets.length)]
@@ -4561,14 +4663,15 @@ function drawChartScreen(nav, ship) {
   g.translate(256 - ship.x * k, 187 - ship.y * k);
   g.scale(k, k);
   if (m) g.drawImage(surveyChart(m), 0, 0, WORLD_W, WORLD_H);
-  else {
+  const span = seaSpan();
+  if (!m) {
     g.fillStyle = CHART_SEA;
-    g.fillRect(0, 0, WORLD_W, WORLD_H);
+    g.fillRect(span.x, span.y, span.w, span.h);
   }
   g.strokeStyle = "rgba(30,80,120,0.3)";
   g.lineWidth = 1 / k;
-  for (let x = 0; x <= WORLD_W; x += 300) g.strokeRect(x, 0, 0, WORLD_H);
-  for (let y = 0; y <= WORLD_H; y += 300) g.strokeRect(0, y, WORLD_W, 0);
+  for (let x = Math.ceil(span.x / 300) * 300; x <= span.x + span.w; x += 300) g.strokeRect(x, span.y, 0, span.h);
+  for (let y = Math.ceil(span.y / 300) * 300; y <= span.y + span.h; y += 300) g.strokeRect(span.x, y, span.w, 0);
   // islands and volcanoes are on the chart; ice never is
   g.lineWidth = 2 / k;
   for (const hz of hazards) {
@@ -4677,7 +4780,7 @@ function createNavInstruments(hi, enclosed) {
     nav.screens.push(
       { every: hi ? 1 / 20 : 1 / 12, draw: (ship, t, since) => updateRadar(nav, ship, t, since) },
       { every: 1 / 5, draw: (ship) => drawConningScreen(nav, ship, nav.own) },
-      { every: 1 / 4, draw: () => drawWindScreen(nav.wind) },
+      { every: 1 / 4, draw: (ship) => drawWindScreen(nav.wind, ship) },
       { every: 1 / 3, draw: (ship) => drawChartScreen(nav, ship) }
     );
   }
@@ -4839,11 +4942,12 @@ function bridgeMats(nav) {
 }
 
 // Redraws a bridge's wind instrument: speed, where it blows from, the trend, and the strongest gust so far.
-function drawWindScreen(w) {
+function drawWindScreen(w, ship) {
+  const wind = windAt(ship);
   const g = w.cv.getContext("2d");
   const W = w.cv.width;
   const H = w.cv.height;
-  const kn = windKnots();
+  const kn = windKnots(ship);
   const log = game.windLog || [];
   const gale = kn > 28;
   g.fillStyle = "#07141c";
@@ -4851,7 +4955,7 @@ function drawWindScreen(w) {
   g.fillStyle = "#8fd3e8";
   g.font = "bold 13px monospace";
   g.fillText("WIND", 10, 18);
-  g.fillText(`FROM ${COMPASS_POINTS[Math.round(compassBearing(Math.atan2(-game.wind.y, -game.wind.x)) / 45) % 8]}`, W - 80, 18);
+  g.fillText(`FROM ${COMPASS_POINTS[Math.round(compassBearing(Math.atan2(-wind.y, -wind.x)) / 45) % 8]}`, W - 80, 18);
   g.fillStyle = gale ? "#ff5a4d" : "#e9fbff";
   g.font = "bold 40px monospace";
   g.fillText(kn.toFixed(0), 10, 62);
@@ -6034,8 +6138,9 @@ function updateShip(ship, o, dt) {
 
   // Wind heel: wind on the beam leans the ship away from it, growing with
   // the square of the wind speed (wind pressure).
-  const windFrom = Math.atan2(-game.wind.y, -game.wind.x);
-  const windKn = Math.hypot(game.wind.x, game.wind.y) * WIND_KNOTS_PER_UNIT;
+  const wind = windAt(ship);
+  const windFrom = Math.atan2(-wind.y, -wind.x);
+  const windKn = Math.hypot(wind.x, wind.y) * WIND_KNOTS_PER_UNIT;
   const windHeel = motion.windHeel * Math.min((windKn / 20) ** 2, 2.5) * Math.sin(normalizeAngle(windFrom - ship.angle));
 
   const waveRoll = clamp(-Math.atan2(port - starboard, B * 2), -0.5, 0.5) * steady;
@@ -6422,8 +6527,9 @@ function updateShipFire(ship, o, dt) {
     // is turned into the ship's own frame.
     const ca = Math.cos(o.yaw);
     const sa = Math.sin(o.yaw);
-    const windX = game.wind.x * ca + game.wind.y * sa;
-    const windZ = -game.wind.x * sa + game.wind.y * ca;
+    const wind = windAt(ship);
+    const windX = wind.x * ca + wind.y * sa;
+    const windZ = -wind.x * sa + wind.y * ca;
     const grow = 0.85 + k * 0.12;
     const wet = !!ship.fire.inRain;
     const day = night.on ? 0.22 : 1; // smoke is only as bright as the light on it
@@ -7517,9 +7623,10 @@ function updateHazard(hz, o, dt) {
     o.halo.scale.setScalar(hz.r * (1.7 + e * 1.2 + Math.sin(t * 1.7) * 0.06));
     o.halo.material.opacity = 0.55 + e * 0.35 + Math.sin(t * 3.1) * 0.05;
     for (const st of o.streams) st.stream.scale.y = Math.max(1, st.length * flow);
+    const wind = windAt(hz);
     for (const s of o.smoke) {
       const life = (t * (0.12 + e * 0.2) + s.userData.phase) % 1;
-      s.position.set(game.wind.x * life * 0.9 + Math.sin(life * 6 + s.userData.phase * 20) * 6, o.top + life * (150 + e * 120), game.wind.y * life * 0.9);
+      s.position.set(wind.x * life * 0.9 + Math.sin(life * 6 + s.userData.phase * 20) * 6, o.top + life * (150 + e * 120), wind.y * life * 0.9);
       s.scale.setScalar(10 + life * (55 + e * 70));
       s.material.color.setScalar(0.29 - e * 0.12);
       s.material.opacity = (1 - life) * (0.55 + e * 0.35) * Math.min(1, life * 6);
@@ -7535,9 +7642,9 @@ function updateHazard(hz, o, dt) {
       const life = (t * 0.22 + s.userData.phase) % 1;
       const spread = life * life * r * 1.6;
       s.position.set(
-        game.wind.x * life * 1.6 + s.userData.side * spread,
+        wind.x * life * 1.6 + s.userData.side * spread,
         o.top + life * (120 + blast * 380),
-        game.wind.y * life * 1.6 + Math.cos(s.userData.phase * 40) * spread * 0.6
+        wind.y * life * 1.6 + Math.cos(s.userData.phase * 40) * spread * 0.6
       );
       s.scale.setScalar(30 + life * 160);
       s.material.opacity = e * 0.8 * (1 - life) * Math.min(1, life * 5);
@@ -7612,8 +7719,9 @@ function updateSteam(dt) {
       continue;
     }
     st.position.y += dt * 22;
-    st.position.x += game.wind.x * dt * 0.3;
-    st.position.z += game.wind.y * dt * 0.3;
+    const wind = windAt({ x: st.position.x + HALF_W, y: st.position.z + HALF_H });
+    st.position.x += wind.x * dt * 0.3;
+    st.position.z += wind.y * dt * 0.3;
     st.scale.setScalar(u.size * (0.6 + u.life * 1.8));
     st.material.opacity = 0.55 * (1 - u.life) * Math.min(1, u.life * 8);
   }
@@ -7934,7 +8042,7 @@ function rainGeometry(reach) {
 
 function createStorm(dz) {
   const root = new THREE.Group();
-  const r = dz.r;
+  const r = dz.fullR || dz.r;
   const cloud = new THREE.Group();
   cloud.position.y = sky.cloudHeight;
   // The thundercloud over the core.
@@ -7989,7 +8097,7 @@ function createStorm(dz) {
   bolt.frustumCulled = false;
   root.add(bolt);
 
-  return { root, cloud, core, rain, rainMat, bolt, lastBolt: -99 };
+  return { root, cloud, core, rain, rainMat, bolt, lastBolt: -99, built: r };
 }
 
 function updateStorm(dz, o, dt) {
@@ -7998,14 +8106,15 @@ function updateStorm(dz, o, dt) {
   const h = sky.cloudHeight;
   const chaseBlend = (h - CLOUD_HEIGHT_OVERVIEW) / (CLOUD_HEIGHT_CHASE - CLOUD_HEIGHT_OVERVIEW);
   o.cloud.position.y = h;
-  o.cloud.scale.setScalar(1 + (CLOUD_SCALE_CHASE - 1) * chaseBlend);
+  o.cloud.scale.setScalar((1 + (CLOUD_SCALE_CHASE - 1) * chaseBlend) * (dz.r / o.built));
 
   const u = o.rainMat.uniforms;
   u.time.value = clock.t;
   u.height.value = h;
   u.fall.value = 420 + 240 * chaseBlend;
   u.dropLength.value = 1.2 + 0.8 * chaseBlend;
-  u.slant.value.set(game.wind.x || 0, game.wind.y || 0).multiplyScalar(0.02);
+  const wind = windAt(dz);
+  u.slant.value.set(wind.x, wind.y).multiplyScalar(0.02);
   u.intensity.value = dz.rain === undefined ? 1 : dz.rain;
   u.opacity.value = night.applied ? 0.12 : 0.2;
 
@@ -9611,7 +9720,7 @@ function updateLines(dt) {
 }
 
 // ---------------------------------------------------------------------------
-// Harbours, map edge buoys, far-off islands
+// Harbours, far-off islands
 // ---------------------------------------------------------------------------
 
 const lighthouseBeams = [];
@@ -9620,19 +9729,23 @@ const lighthouseBeams = [];
 // core and near the lamp and melts away at its sides and far end (no hard
 // cone outline). One material shared by both lighthouses.
 const beamMaterial = new THREE.ShaderMaterial({
-  uniforms: { opacity: { value: 0.07 }, color: { value: new THREE.Color(0xfff1c2) } },
+  uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), opacity: { value: 0.07 }, color: { value: new THREE.Color(0xfff1c2) } },
+  fog: true,
   vertexShader: `
+    #include <fog_pars_vertex>
     varying vec2 vUv;
     varying vec3 vNormal;
     varying vec3 vView;
     void main() {
       vUv = uv;
-      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
       vNormal = normalize(normalMatrix * normal);
-      vView = normalize(-mv.xyz);
-      gl_Position = projectionMatrix * mv;
+      vView = normalize(-mvPosition.xyz);
+      gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
     }`,
   fragmentShader: `
+    #include <fog_pars_fragment>
     uniform float opacity;
     uniform vec3 color;
     varying vec2 vUv;
@@ -9644,7 +9757,11 @@ const beamMaterial = new THREE.ShaderMaterial({
       float core = pow(abs(dot(normalize(vNormal), normalize(vView))), 2.0);
       // uv.y is 1 at the lamp (apex) and 0 at the open end.
       float along = pow(clamp(vUv.y, 0.0, 1.0), 1.6);
-      gl_FragColor = vec4(color, opacity * core * along);
+      float clear = 1.0;
+      #ifdef USE_FOG
+        clear = 1.0 - smoothstep(fogNear, fogFar, vFogDepth);
+      #endif
+      gl_FragColor = vec4(color, opacity * core * along * clear);
     }`,
   transparent: true,
   blending: THREE.AdditiveBlending,
@@ -10263,7 +10380,6 @@ const xmasAnims = []; // (T) => void, run each frame while Christmas is on
 const xmasLamps = []; // point-light clouds: bright and twinkling at night, dim by day
 const xmasStars = []; // tree stars: lit at night
 let xmasBuilt = false;
-let xmasSnowyLand = false; // the grass is white while Christmas is on
 const XMAS_PHRASES = ["Merry Christmas!", "Ho ho ho!", "Lovely lights!", "Happy Christmas!", "Stay warm!"];
 const XMAS_TUNICS = [0xa3322a, 0x2e6b3a, 0x243b5c, 0x6b4a2e, 0xd9cbb0];
 const XMAS_LIGHTS = [0xffd9a0, 0xff5a4a, 0x6fb0ff, 0x7dff9a, 0xffffff];
@@ -10806,6 +10922,9 @@ function updateChristmas() {
     if (e.xmas) e.xmas.X.visible = on && !old;
     if (e.oldXmas) e.oldXmas.X.visible = on && old;
   }
+  // White land while the season is on, green again when it goes off (the
+  // icebreaker's polar look sets its own).
+  if (!polar.applied) grassMat.color.setHex(on ? 0xf2f6fa : 0x4d8a38);
   if (!on) return;
   const lit = night.on;
   if (lit) {
@@ -10823,11 +10942,6 @@ function updateChristmas() {
     }
   }
   for (const m of xmasStars) m.emissiveIntensity = lit ? 2.2 : 0.3;
-  // White land while the season is on (the icebreaker's polar look already sets it).
-  if (!polar.applied && xmasSnowyLand !== on) {
-    xmasSnowyLand = on;
-    grassMat.color.setHex(on ? 0xf2f6fa : 0x4d8a38);
-  }
   const sounds = harbourEras.map((e) => (old ? e.oldXmas : e.xmas)).filter(Boolean).flatMap((r) => r.sound);
   if (sounds.length && T > xmasNextChatter) {
     const sp = sounds[Math.floor(Math.random() * sounds.length)];
@@ -10843,63 +10957,10 @@ function updateChristmas() {
 }
 
 
-// Map edge buoys: ~170 of them, each a post, a cone and a lamp. They are
-// drawn as three instanced meshes (one draw call per part for all buoys,
-// instead of three per buoy) and bob on the waves in updateBuoys.
-const buoys = []; // { x, z, seed }
-const buoyParts = []; // { im, y, old }: each part's height on the buoy, and which age shows it
-const buoyScale = new THREE.Vector3(2.2, 2.2, 2.2); // a navigation buoy as the pilot sees it: about 22 m up
-const buoyTmp = { m: new THREE.Matrix4(), part: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), one: new THREE.Vector3(1, 1, 1) };
-
-function buildBuoys() {
-  const step = 80;
-  const spots = [];
-  for (let x = 0; x <= WORLD_W; x += step) spots.push([x, 0], [x, WORLD_H]);
-  for (let y = step; y < WORLD_H; y += step) spots.push([0, y], [WORLD_W, y]);
-  spots.forEach(([x, y], i) => {
-    if (landClearance(x, y) < 12) return;
-    const at = toWorld(x, y, 0);
-    buoys.push({ x: at.x, z: at.z, seed: i * 0.7, red: i % 2 === 1 });
-  });
-  const red = new THREE.Color(0xc8322a);
-  const white = new THREE.Color(0xf0f0f0);
-  const paint = mat(0xffffff, { roughness: 0.5 });
-  const lampM = mat(0xffd27a, { emissive: 0xffc04a, emissiveIntensity: 7 });
-  const parts = [
-    // A large navigation buoy, drawn bigger than life (buoyScale) so it shows at sea.
-    { geo: new THREE.CylinderGeometry(0.85, 1.2, 2.1, 10), material: paint, y: 0.35, shadow: true, color: (b) => (b.red ? red : white) },
-    { geo: new THREE.ConeGeometry(0.85, 1.75, 10), material: paint, y: 2.3, shadow: true, color: (b) => (b.red ? white : red) },
-    { geo: new THREE.SphereGeometry(0.5, 8, 6), material: lampM, y: 3.4, shadow: false },
-    // In the carrack's age the same marks are floating casks with a staff and pennant.
-    { geo: new THREE.CylinderGeometry(0.8, 0.8, 1.5, 12), material: mat(0x6b4a2b, { roughness: 0.9 }), y: 0.35, shadow: true, old: true },
-    { geo: new THREE.CylinderGeometry(0.07, 0.09, 3, 6), material: mat(0x3d2a18, { roughness: 0.9 }), y: 2.4, shadow: true, old: true },
-    { geo: new THREE.BoxGeometry(1.1, 0.65, 0.05).translate(0.6, 0, 0), material: paint, y: 3.55, shadow: false, old: true, color: (b) => (b.red ? red : white) }
-  ];
-  for (const part of parts) {
-    const im = new THREE.InstancedMesh(part.geo, part.material, buoys.length);
-    im.castShadow = part.shadow;
-    im.receiveShadow = true;
-    im.frustumCulled = false; // they ring the whole sea
-    if (part.color) buoys.forEach((b, i) => im.setColorAt(i, part.color(b)));
-    im.visible = !part.old;
-    scene.add(im);
-    buoyParts.push({ im, y: part.y, old: !!part.old });
-  }
-  updateBuoys();
-}
-
-function updateBuoys() {
-  const { m, part, q, e, p, one } = buoyTmp;
-  buoys.forEach((b, i) => {
-    p.set(b.x, seaHeight(b.x, b.z), b.z);
-    q.setFromEuler(e.set(0, 0, Math.sin(clock.t * 1.2 + b.seed) * 0.08));
-    m.compose(p, q, buoyScale);
-    for (const { im, y } of buoyParts) im.setMatrixAt(i, part.multiplyMatrices(m, part.makeTranslation(0, y, 0)));
-  });
-  for (const { im } of buoyParts) im.instanceMatrix.needsUpdate = true;
-}
+const distantIslands = new THREE.Group(); // beyond a mission's land; the open donut has nowhere for them
 
 function buildDistantIslands() {
+  scene.add(distantIslands);
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2 + Math.random() * 0.4;
     const d = 3800 + Math.random() * 2800;
@@ -10911,7 +10972,7 @@ function buildDistantIslands() {
     isl.traverse((o) => {
       o.castShadow = false;
     });
-    scene.add(isl);
+    distantIslands.add(isl);
   }
 }
 
@@ -12364,6 +12425,29 @@ function fogLightSources() {
 const SPLIT_HAZE = new THREE.Color(0xbdd2e0);
 SPLIT_HAZE.setRGB(SPLIT_HAZE.r / SKY_HORIZON.r, SPLIT_HAZE.g / SKY_HORIZON.g, SPLIT_HAZE.b / SKY_HORIZON.b);
 
+// Free Play's distance haze: clear to this far beyond the ship watched, hidden this far beyond her. Land changes
+// to another copy of the donut half the sea away (2100) and moving things at SEA_REACH, both out of sight.
+const DONUT_HAZE = [500, 1650];
+const hazeTmp = new THREE.Vector3();
+
+// A moved body keeps its place in the picture: the camera on it and its wake jump with it.
+function seaShift(body, dx, dy) {
+  const wake = wakes.get(body);
+  if (wake) {
+    for (const point of wake.trail) {
+      point.x += dx;
+      point.z += dy;
+    }
+  }
+  const lead = chaseShip() || humanShips()[0];
+  const shift = (v) => {
+    v.x += dx;
+    v.z += dy;
+  };
+  if (body === lead) [camPos, camLook, wantPos, wantLook, camera.position].forEach(shift);
+  if (body === game.player2) [cam2.pos, cam2.look, cam2.wantPos, cam2.wantLook, camera2.position].forEach(shift);
+}
+
 // Sets the scene fog, the grey dome and the light glows for one camera
 // (called before each render, so each half of the split screen gets its own).
 function applyFogFor(cam) {
@@ -12393,6 +12477,13 @@ function applyFogFor(cam) {
   fogDome.position.copy(cam.position);
   fogDome.material.color.copy(scene.fog.color);
   fogDome.material.opacity = inside * FOG_INSIDE_MAX;
+  // On the donut, land comes slowly out of the distance haze, and whatever changes sides does it unseen.
+  if (seaWraps() && cameraFocus().inWorld) {
+    const watched = watchedBy(cam);
+    const gap = cam.position.distanceTo(toWorld(watched.x, watched.y, 0, hazeTmp));
+    scene.fog.near = Math.min(scene.fog.near, gap + DONUT_HAZE[0]);
+    scene.fog.far = Math.min(scene.fog.far, gap + DONUT_HAZE[1]);
+  }
   // Split screen draws straight to the screen, where the haze is mixed in after
   // the tone mapping: brought down to what the sky shows, or the horizon glares.
   if (splitShown && !night.applied) scene.fog.color.multiply(SPLIT_HAZE);
@@ -12937,7 +13028,7 @@ function renderFrame(dt) {
   updateHarbourCars(dt);
   updateOldPorts(dt);
   updateChristmas();
-  updateBuoys();
+  distantIslands.visible = !seaWraps() || !cameraFocus().inWorld;
   updateMissionScene();
 
   water.material.uniforms.time.value += dt * 0.55;
@@ -12963,18 +13054,24 @@ function renderFrame(dt) {
     if (half > 0) {
       renderer.setViewport(0, 0, half, size.y);
       renderer.setScissor(0, 0, half, size.y);
+      centreSea(camLook);
+      imageStatics(watchedBy(camera));
       applyFogFor(camera);
       renderer.render(scene, camera);
     }
     if (size.x - half > 0) {
       renderer.setViewport(half, 0, size.x - half, size.y);
       renderer.setScissor(half, 0, size.x - half, size.y);
+      centreSea(cam2.look);
+      imageStatics(watchedBy(camera2));
       applyFogFor(camera2);
       renderer.render(scene, camera2);
     }
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, size.x, size.y);
   } else {
+    centreSea(shot || graphicsCheck.running ? camera.position : camLook);
+    imageStatics(watchedBy(camera));
     applyFogFor(camera);
     composer.render(dt);
   }
@@ -15780,6 +15877,18 @@ const storyRoot = new THREE.Group(); // the scene's frame, in metres (see story.
 storyRoot.visible = false;
 scene.add(storyRoot);
 let storyBuilt = false;
+const kitchenRoot = new THREE.Group(); // Scene 2's room, in metres like the story (tools/kitchen_export.py)
+kitchenRoot.visible = false;
+kitchenRoot.scale.setScalar(STORY_M);
+scene.add(kitchenRoot);
+let kitchenBuilt = false;
+const phoneRoot = new THREE.Group(); // the phone insert's dark room, the same scale
+phoneRoot.visible = false;
+phoneRoot.scale.setScalar(STORY_M);
+scene.add(phoneRoot);
+const phoneThings = {};
+const kitchenCast = {};
+let kitchenLightsSaved = null; // the sun and sky levels of the breakwater, put back when the story ends
 let storyHidden = [];
 const storyLens = { saved: false, near: 0, far: 0, fov: 0, normalBias: 0 };
 const storyCast = {}; // who -> person (makePerson)
@@ -15841,8 +15950,11 @@ function bodyJoints() {
   add("neck", "chest", V3(0, 1.405, -0.02));
   add("head", "neck", V3(0, 1.49, -0.005));
   add("jaw", "head", V3(0, 1.538, -0.004));
+  add("lipLow", "jaw", V3(0, HEAD_C.y - 0.06, HEAD_C.z + 0.08));
   for (const s of [1, -1]) {
     const S = s > 0 ? "L" : "R";
+    add("mouth" + S, "head", V3(s * 0.019, HEAD_C.y - 0.052, HEAD_C.z + 0.078));
+    add("brow" + S, "head", V3(s * 0.031, HEAD_C.y + 0.037, HEAD_C.z + 0.075));
     const eye = V3(s * 0.031, HEAD_C.y + 0.012, HEAD_C.z + 0.069);
     add("eye" + S, "head", eye);
     add("lid" + S, "head", eye.clone());
@@ -16011,6 +16123,11 @@ function finishPart(b, material, person) {
     const l = Math.hypot(x, y, z) || 1;
     nor.setXYZ(i, x / l, y / l, z / l);
     nor.setXYZ(j, x / l, y / l, z / l);
+  }
+  // Where a ring closes to a point, or two faces cancel, there is no normal left. The
+  // shader turns that into an invalid pixel, which the glow smears into black blocks.
+  for (let i = 0; i < nor.count; i += 1) {
+    if (Math.hypot(nor.getX(i), nor.getY(i), nor.getZ(i)) < 0.5) nor.setXYZ(i, 0, 1, 0);
   }
   const m = new THREE.SkinnedMesh(g, material);
   m.castShadow = true;
@@ -16196,7 +16313,15 @@ function makePerson(spec) {
     const half = 0.0026 + 0.012 * sstep(0.018, 0.032, Math.abs(x));
     const jaw = sstep(mouthLine(x) + half, mouthLine(x) - half, y) * sstep(-0.03, 0.02, z);
     const neck = sstep(-0.07, -0.12, y) * sstep(0.02, -0.04, z) * 0.6;
-    return [["head", 1 - jaw - neck], ["jaw", jaw], ["neck", neck]];
+    // the lips' own bones: the two corners and the middle of the lower lip
+    const front = sstep(0.04, 0.065, z);
+    const ml = mouthLine(x);
+    const left = 0.8 * front * gauss(x - 0.019, y - ml, 0.011, 0.009);
+    const right = 0.8 * front * gauss(x + 0.019, y - ml, 0.011, 0.009);
+    const low = 0.8 * front * gauss(x, y - ml + 0.007, 0.012, 0.0045) * sstep(ml + 0.001, ml - 0.002, y);
+    const share = Math.min(1, 0.9 / (left + right + low || 1));
+    const keep = 1 - (left + right + low) * share;
+    return [["head", (1 - jaw - neck) * keep], ["jaw", jaw * keep], ["neck", neck * keep], ["mouthL", left * share], ["mouthR", right * share], ["lipLow", low * share]];
   };
   const faceColour = (p) => {
     const x = p.x - HEAD_C.x;
@@ -16376,7 +16501,9 @@ function makePerson(spec) {
     const lon = (Math.PI * 2 * k) / 160;
     const lonDeg = ((lon * 180) / Math.PI + 180) % 360; // 0 at the front
     const jag = long ? (noise3(k * 0.45, 1, 2) - 0.5) * 0.22 + (figHash(k, 3, 1) - 0.5) * 0.06 : (noise3(k * 0.5, 1, 2) - 0.5) * 0.04;
-    const line = hairlineAt(spec.hairStyle, lonDeg) + jag;
+    // hairHang: how much further the sides and back fall, to the shoulders
+    const hang = (spec.hairHang || 0) * sstep(55, 100, Math.abs(((lonDeg + 540) % 360) - 180));
+    const line = hairlineAt(spec.hairStyle, lonDeg) + jag - hang;
     const u = r / 40;
     const lat = Math.PI / 2 - (Math.PI / 2 - line) * u;
     const front = Math.cos(lon - Math.PI); // 1 at the front, -1 at the back
@@ -16410,7 +16537,7 @@ function makePerson(spec) {
       const c = curve.getPoint(t);
       const tan = curve.getTangent(t);
       const w = (0.0042 - 0.0026 * t) * Math.min(1, (i + 1) / 2) * (i === 10 ? 0.3 : 1);
-      rings.push({ c, ...crossAxes(tan, V3(0, 1, 0)), rx: w, ry: 0.0012, w: [["head", 1]] });
+      rings.push({ c, ...crossAxes(tan, V3(0, 1, 0)), rx: w, ry: 0.0012, w: [[s > 0 ? "browL" : "browR", 1]] });
     }
     loft(hair, rings, 10, hairC.map((v) => v * 0.8));
   }
@@ -16420,7 +16547,8 @@ function makePerson(spec) {
   // ---- top: a jumper or a jacket, with sleeves
   const top = partBuilder();
   const jacket = spec.top === "jacket";
-  const grow = jacket ? 0.005 : 0;
+  const grow = jacket ? spec.jacketGrow ?? 0.005 : 0;
+  const drop = spec.jacketDrop || 0; // how much lower an oversized jacket's hem hangs
   const torsoW = (p) => {
     const w = weightsByHeight(p.y, [[1.42, "neck"], [1.36, "chest"], [1.2, "chest"], [1.04, "spine"], [0.93, "hips"]]);
     const side = p.x > 0 ? "L" : "R";
@@ -16433,7 +16561,7 @@ function makePerson(spec) {
     [1.11, 0.144, 0.101, -0.012], [1.19, 0.155, 0.106, -0.012], [1.26, 0.158, 0.106, -0.015], [1.31, 0.157, 0.1, -0.018],
     [1.35, 0.148, 0.09, -0.02], [1.385, 0.125, 0.077, -0.022], [1.408, 0.095, 0.066, -0.022], [1.425, 0.066, 0.06, -0.022],
     [jacket ? 1.47 : 1.44, jacket ? 0.07 : 0.062, jacket ? 0.064 : 0.056, -0.02], [jacket ? 1.46 : 1.43, 0.058, 0.052, -0.02]
-  ].map(([y, rx, rz, z]) => ({ c: V3(0, y, z), ...up, rx: rx + grow, ry: rz + grow, w: torsoW, p: 2.4 }));
+  ].map(([y, rx, rz, z], i) => ({ c: V3(0, i < 2 ? y - drop : y, z), ...up, rx: rx + grow, ry: rz + grow, w: torsoW, p: 2.4 }));
   loft(top, torsoRings, 48, [1, 1, 1], (ca, sa) => (sa > 0 ? 1 - 0.05 * sa * sa : 1 + 0.03 * sa * sa));
   for (const s of [1, -1]) {
     const S = s > 0 ? "L" : "R";
@@ -16463,6 +16591,12 @@ function makePerson(spec) {
       [up1 + L1 + L2 - 0.009, 0.027, 0.026, [[F, 0.85], ["hand" + S, 0.15]]],
       [up1 + L1 + L2 - 0.03, 0.024, 0.023, [[F, 1]]]
     ], 2), 32, [1, 1, 1]);
+    if (spec.sleeveLong) {
+      // a sleeve too long for the arm: it hangs on past the wrist, over the hand
+      const dir = wr.clone().sub(el).normalize();
+      const end = (d, r) => ({ c: wr.clone().addScaledVector(dir, d), ...crossAxes(dir, V3(0, 0, 1)), rx: r, ry: r * 0.8, w: [[F, 1]] });
+      loft(top, [end(-0.04, 0.033 + g), end(0.02, 0.042 + g * 0.6), end(spec.sleeveLong, 0.037 + g * 0.5), end(spec.sleeveLong - 0.004, 0.026)], 24, [1, 1, 1]);
+    }
   }
   const topMat = clothMaterial(jacket ? "nylon" : "knit", spec.topColour, jacket ? 0.12 : 0.04, jacket ? { roughness: 0.55 } : {});
   finishPart(top, topMat, person);
@@ -16563,6 +16697,18 @@ function makePerson(spec) {
   const leather = spec.shoes === "leather";
   finishPart(shoes, leather ? new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.38, metalness: 0.05, side: THREE.DoubleSide }) : clothMaterial("canvas", 0xeeeeea, 0.02), person);
   finishPart(soles, new THREE.MeshStandardMaterial({ color: leather ? 0x1a1310 : 0xf4f4f2, roughness: 0.8, side: THREE.DoubleSide }), person);
+  if (spec.boots) {
+    // the boots' uppers, up over the ankles and the trouser ends
+    const uppers = partBuilder();
+    for (const s of [1, -1]) {
+      const S = s > 0 ? "L" : "R";
+      const A = rest["foot" + S];
+      const rings = [[0.04, 0.056, 1], [0.09, 0.059, 0.6], [0.15, 0.058, 0], [0.2, 0.062, 0], [0.197, 0.05, 0]]
+        .map(([y, r, foot]) => ({ c: V3(A.x, y, A.z), ...up, rx: r, ry: r * 1.08, w: [["foot" + S, foot], ["shin" + S, 1 - foot]] }));
+      loft(uppers, rings, 24, [1, 1, 1]);
+    }
+    finishPart(uppers, new THREE.MeshStandardMaterial({ color: 0x4a2c16, roughness: 0.5, side: THREE.DoubleSide }), person);
+  }
   return person;
 }
 
@@ -16683,8 +16829,9 @@ function lookAt(person, target, dt) {
   for (const S of ["L", "R"]) {
     const eye = personPos(person, "eye" + S);
     const local = target.clone().sub(eye).applyQuaternion(personQuat(person, person.bones.head).invert());
-    const ey = THREE.MathUtils.clamp(Math.atan2(local.x, local.z), -0.55, 0.55);
-    const ep = THREE.MathUtils.clamp(-Math.atan2(local.y, Math.hypot(local.x, local.z)), -0.4, 0.45);
+    const still = person.spec.silhouette ? 0 : 1; // a silhouette's eyes stay put
+    const ey = still * THREE.MathUtils.clamp(Math.atan2(local.x, local.z), -0.55, 0.55);
+    const ep = still * THREE.MathUtils.clamp(-Math.atan2(local.y, Math.hypot(local.x, local.z)), -0.4, 0.45);
     person.bones["eye" + S].rotation.set(ep, ey, 0, "YXZ");
     person.bones["lid" + S].rotation.x = person.blink * 0.72 + Math.max(0, ep) * 0.6 + Math.min(0, ep) * 0.3;
     person.bones["lowLid" + S].rotation.x = Math.max(0, ep) * 0.25 - person.blink * 0.05;
@@ -16693,9 +16840,9 @@ function lookAt(person, target, dt) {
 
 // Blinks now and then, and when the eyes jump to something new.
 function blinkStep(person, t) {
-  if (t >= person.blinkAt) {
+  if (t >= person.blinkAt || person.blinkAt - t > 5) {
     person.blinkFrom = t;
-    person.blinkAt = t + 2.2 + Math.random() * 3.5;
+    person.blinkAt = t + 3 + Math.random() * 2;
   }
   const since = t - (person.blinkFrom ?? -9);
   person.blink = since < 0.07 ? since / 0.07 : since < 0.18 ? 1 - (since - 0.07) / 0.11 : 0;
@@ -16839,6 +16986,458 @@ const STORY_PEOPLE = {
   John: { at: [0.5, 0, -0.42], skin: 0xd99c78, hair: 0x3a2517, iris: 0x56778a, hairStyle: "short", top: "knit", topColour: 0x22304d, trousers: "wool", trouserColour: 0x3b3c40, shoes: "leather", face: { w: 0.96, nose: 1.0, chin: 1.1 } }
 };
 
+// ---- Scene 2, The Flat: Anna, John, the things they handle and the light, in the
+// kitchen's frame (metres). story.js gives the lines, sounds and camera; the
+// times below are the acting that goes with them.
+const KITCHEN_ANNA = {
+  skin: 0xe6b59a, hair: 0x3e2a1c, iris: 0x59603a, hairStyle: "long", hairHang: 1.15, face: { w: 0.96, nose: 0.9, chin: 0.9 },
+  top: "jacket", topColour: 0x4a5566, jacketGrow: 0.02, jacketDrop: 0.07, sleeveLong: 0.095, // John's work jacket on her
+  trousers: "wool", trouserColour: 0xc4d4e2, shoes: "trainer" // pale pyjamas and slippers
+};
+const KITCHEN_HOOK = [-1.9, 1.5, -0.9];
+const KITCHEN_CUP = [0.62, 0.775, -0.4]; // the cold tea, on its saucer
+const KITCHEN_BROCHURE = [-1.66, 1.25, -1.07];
+// where each stands: [time, [x, y, z]], and which way they face (radians, 0 = the open front)
+const KITCHEN_WALK = {
+  John: [[0.7, [0.55, 0, 0.65]], [3.4, [-1.62, 0, -0.35]], [16, [-1.62, 0, -0.35]], [17.5, [-1.36, 0, -0.22]], [21.9, [-1.36, 0, -0.22]],
+    [22.8, [-1.17, 0, -0.45]], [24.4, [-1.17, 0, -0.45]], [25.0, [-1.58, 0, -0.82]], [25.7, [-1.58, 0, -0.82]],
+    [26.2, [-1.66, 0, -0.4]], [27.0, [-2.55, 0, -0.4]]],
+  Anna: [[4, [0.35, 0, 0.75]], [6.4, [-0.78, 0, -0.52]], [16, [-0.78, 0, -0.52]], [17.2, [-0.98, 0, -0.62]],
+    [21.9, [-0.98, 0, -0.62]], [22.8, [-0.96, 0, -0.5]], [25.0, [-0.96, 0, -0.5]], [25.9, [-0.55, 0, 0.1]],
+    [27.0, [0.62, 0, 0.1]], [27.9, [0.98, 0, -0.45]]]
+};
+const KITCHEN_TURN = {
+  John: [[2.9, -2.02], [3.6, 0.45], [9, 0.45], [10, 1.25], [16, 1.25], [16.6, 2.4], [17.5, 3.5], [21.9, 3.5], [22.8, 1.85], [24.4, 1.85],
+    [25.0, 4.5], [25.7, 4.5], [26.2, 4.71]],
+  Anna: [[4, -2.4], [6.1, -2.4], [6.9, -1.35], [15.9, -1.35], [17.0, -2.2], [21.9, -2.2], [22.8, -1.3], [25.0, -1.3],
+    [25.7, 0.7], [26.3, 1.57], [27.0, 1.57], [27.4, 2.5], [28.0, -1.35]]
+};
+
+// Mouth shapes: [jaw open, corners out (+) or in (-), lips forward, lower lip up to the teeth].
+const MOUTH_SHAPES = {
+  rest: [0, 0, 0, 0], AI: [0.17, 0.15, 0, 0], E: [0.07, 0.8, 0, 0], O: [0.14, -0.6, 0.6, 0],
+  U: [0.06, -1, 1, 0], MBP: [-0.012, 0.1, 0, 0], FV: [0.04, 0.2, 0, 1], L: [0.11, 0.35, 0, 0]
+};
+// Brows through the scene: [t, [raised, drawn together, inner ends up (+) or down (-)]].
+const KITCHEN_BROWS = {
+  // concerned; hopeful, lifting on "Eleven more payments"; later a quiet worry
+  Anna: [[4, [0, 0.8, 0.7]], [9.5, [0, 0.8, 0.7]], [10.4, [0.45, 0, 0]], [11.2, [0.45, 0, 0]], [11.5, [1, 0, 0]], [12.4, [1, 0, 0]],
+    [13, [0.45, 0, 0]], [15.8, [0.45, 0, 0]], [16.4, [0, 0, 0]], [28, [0, 0, 0]], [28.8, [0, 0.5, 0.85]]],
+  // steady, then tired and determined over the brochure
+  John: [[16, [0, 0, 0]], [16.6, [0, 0.8, -0.6]], [21.8, [0, 0.8, -0.6]], [22.6, [0, 0, 0]]]
+};
+const KITCHEN_SMILE = [[12.9, 0], [13.3, 1], [14.1, 1], [14.7, 0]]; // Anna's, at "green door" only
+
+// Sets a face's mouth (from the line being spoken) and brows.
+function kitchenFace(person, who, t, dt, speaking) {
+  const line = speaking.find((l) => l.who === who);
+  const level = line ? storyVoiceLevel(line.file, line.at) : 0;
+  const quiet = !line || (level !== null && level < 0.04);
+  const shape = line && (storyVisemeAt(line.file, line.at) || line.viseme);
+  const target = MOUTH_SHAPES[quiet ? "rest" : shape];
+  person.mouth = (person.mouth || MOUTH_SHAPES.rest).map((v, i) => v + (target[i] - v) * Math.min(1, dt * 22));
+  const [jaw, wide, round, tuck] = person.mouth;
+  const smile = who === "Anna" ? keyed(KITCHEN_SMILE, t) : 0;
+  const [raised, knit, inner] = keyed(KITCHEN_BROWS[who], t);
+  const { bones: b, rest: R } = person;
+  b.jaw.rotation.x = jaw * (level === null ? 1 : 0.65 + 0.35 * level);
+  b.lipLow.position.copy(R.lipLow).sub(R.jaw).add(V3(0, tuck * 0.005, -tuck * 0.004));
+  for (const [S, s] of [["L", 1], ["R", -1]]) {
+    b["mouth" + S].position.copy(R["mouth" + S]).sub(R.head).add(V3(s * (wide * 0.0055 + smile * 0.002), smile * 0.0045, round * 0.005));
+    b["brow" + S].position.copy(R["brow" + S]).sub(R.head).add(V3(-s * knit * 0.0035, raised * 0.006, raised * 0.0005));
+    b["brow" + S].rotation.z = -s * inner * 0.24;
+  }
+}
+
+// Places a thin cylinder (one unit long) from point a to point b.
+function stretchLace(lace, a, b) {
+  lace.position.copy(a).add(b).multiplyScalar(0.5);
+  lace.scale.y = a.distanceTo(b);
+  lace.quaternion.setFromUnitVectors(V3(0, 1, 0), b.clone().sub(a).normalize());
+}
+
+// A rounded slab (w x h, d thick), its edges eased, centred on the origin.
+function easedSlab(w, h, d, r, material) {
+  const x = w / 2 - r;
+  const y = h / 2 - r;
+  const shape = new THREE.Shape();
+  shape.absarc(x, y, r, 0, Math.PI / 2);
+  shape.absarc(-x, y, r, Math.PI / 2, Math.PI);
+  shape.absarc(-x, -y, r, Math.PI, Math.PI * 1.5);
+  shape.absarc(x, -y, r, Math.PI * 1.5, Math.PI * 2);
+  const bevel = Math.min(d * 0.25, r * 0.6);
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: d - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 8 });
+  geometry.translate(0, 0, -(d - bevel * 2) / 2);
+  const mesh3 = new THREE.Mesh(geometry, material);
+  mesh3.castShadow = mesh3.receiveShadow = true;
+  return mesh3;
+}
+
+function canvasPicture(w, h, paint) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  paint(canvas.getContext("2d"), w, h);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+// The estate agent's card on the fridge: the terrace and its green door, no words.
+function makeHouseBrochure() {
+  const picture = canvasPicture(640, 480, (g, w, h) => {
+    g.fillStyle = "#f4f0e4";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#a9cbe6";
+    g.fillRect(20, 20, w - 40, 400);
+    g.translate(0, 100); // the houses stand low on the card
+    const house = (x, wide, brick, door) => {
+      g.fillStyle = brick;
+      g.fillRect(x, 130, wide, 190);
+      g.fillStyle = "rgba(60, 20, 10, 0.25)";
+      for (let y = 138; y < 318; y += 12) g.fillRect(x, y, wide, 2);
+      g.fillStyle = "#474247";
+      g.beginPath();
+      g.moveTo(x - 4, 132);
+      g.lineTo(x + 14, 78);
+      g.lineTo(x + wide - 14, 78);
+      g.lineTo(x + wide + 4, 132);
+      g.fill();
+      g.fillStyle = "#7e4a38";
+      g.fillRect(x + wide - 52, 56, 24, 34);
+      for (const [wx, wy, ww] of [[18, 152, 56], [wide - 74, 152, 56], [18, 232, 62]]) {
+        g.fillStyle = "#f7f5ee";
+        g.fillRect(x + wx, wy, ww, 54);
+        g.fillStyle = "#33506a";
+        g.fillRect(x + wx + 5, wy + 5, ww - 10, 44);
+        g.fillStyle = "#f7f5ee";
+        g.fillRect(x + wx + ww / 2 - 2, wy, 4, 54);
+        g.fillRect(x + wx, wy + 25, ww, 4);
+      }
+      g.fillStyle = "#f7f5ee";
+      g.fillRect(x + wide - 78, 224, 60, 96);
+      g.fillStyle = door;
+      g.fillRect(x + wide - 72, 230, 48, 90);
+      g.fillStyle = "#e3c25a";
+      g.beginPath();
+      g.arc(x + wide - 34, 278, 4, 0, Math.PI * 2);
+      g.fill();
+    };
+    house(24, 150, "#b78b67", "#5b3a2a");
+    house(466, 150, "#a77a5c", "#2f3f55");
+    house(190, 260, "#a8462f", "#1f7a3d");
+    g.fillStyle = "#6c7563";
+    g.fillRect(20, 320, w - 40, 22);
+  });
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.24), new THREE.MeshStandardMaterial({ map: picture, roughness: 0.7, emissive: 0xffffff, emissiveMap: picture, emissiveIntensity: 0.18 }));
+  card.position.set(...KITCHEN_BROCHURE);
+  return card;
+}
+
+// The keys on their ring, with the haulier's fob and its red-and-white badge.
+function makeTruckKeys() {
+  const g = new THREE.Group();
+  const brass = new THREE.MeshStandardMaterial({ color: 0xc9a95a, metalness: 0.8, roughness: 0.35 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xc7ccd2, metalness: 0.85, roughness: 0.3 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0028, 10, 32), steel);
+  g.add(ring);
+  for (const [x, lean, material] of [[-0.014, -0.28, brass], [0.004, 0.05, steel]]) {
+    const blade = new THREE.Shape();
+    blade.absarc(0, -0.014, 0.014, 0, Math.PI * 2);
+    const shaft = new THREE.Shape([[-0.004, -0.025], [0.004, -0.025], [0.004, -0.052], [0.009, -0.056], [0.004, -0.061], [0.009, -0.067], [0.004, -0.074], [0, -0.08], [-0.004, -0.074]].map(([a, b]) => new THREE.Vector2(a, b)));
+    const key = new THREE.Mesh(new THREE.ExtrudeGeometry([blade, shaft], { depth: 0.003, bevelEnabled: true, bevelSize: 0.0008, bevelThickness: 0.0008, bevelSegments: 1 }), material);
+    key.position.set(x, -0.016, 0);
+    key.rotation.z = lean;
+    g.add(key);
+  }
+  const strap = easedSlab(0.016, 0.04, 0.005, 0.005, new THREE.MeshStandardMaterial({ color: 0x20242a, roughness: 0.8 }));
+  strap.position.set(0.024, -0.034, 0.004);
+  strap.rotation.z = 0.35;
+  const body = easedSlab(0.052, 0.07, 0.014, 0.016, new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.45 }));
+  body.position.set(0.04, -0.08, 0.006);
+  const badge = canvasPicture(128, 128, (c) => {
+    c.fillStyle = "#f6f4ef";
+    c.fillRect(0, 0, 128, 128);
+    c.fillStyle = "#c8202a";
+    for (let k = -2; k < 4; k += 1) {
+      c.beginPath();
+      c.moveTo(k * 44, 128);
+      c.lineTo(k * 44 + 22, 128);
+      c.lineTo(k * 44 + 110, 0);
+      c.lineTo(k * 44 + 88, 0);
+      c.fill();
+    }
+  });
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.02, 28), new THREE.MeshStandardMaterial({ map: badge, roughness: 0.2, metalness: 0.1, emissive: 0xffffff, emissiveMap: badge, emissiveIntensity: 0.2 }));
+  disc.position.set(0.04, -0.082, 0.0142);
+  g.add(strap, body, disc);
+  g.userData.badge = disc.material;
+  return g;
+}
+
+// The mug of cold tea, turned on a profile, with its handle.
+function makeTeaMug() {
+  const g = new THREE.Group();
+  const china = new THREE.MeshStandardMaterial({ color: 0xe9e2d2, roughness: 0.25, side: THREE.DoubleSide });
+  const profile = [[0, 0], [0.028, 0], [0.034, 0.004], [0.038, 0.02], [0.0395, 0.092], [0.038, 0.096], [0.0355, 0.092], [0.034, 0.012], [0, 0.01]];
+  const cup = new THREE.Mesh(new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 40), china);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0065, 10, 24, Math.PI * 1.15), china);
+  handle.rotation.z = -Math.PI * 0.575;
+  handle.position.set(0.038, 0.052, 0);
+  const tea = new THREE.Mesh(new THREE.CircleGeometry(0.0348, 32), new THREE.MeshStandardMaterial({ color: 0x4a2a12, roughness: 0.12 }));
+  tea.rotation.x = -Math.PI / 2;
+  tea.position.y = 0.078;
+  for (const m of [cup, handle]) m.castShadow = true;
+  g.add(cup, handle, tea);
+  return g;
+}
+
+// The front door: hung at the back of the doorway, swung out as John leaves.
+function makeFlatDoor() {
+  const hinge = new THREE.Group();
+  hinge.position.set(-2.06, 0, -0.75);
+  const paint = new THREE.MeshStandardMaterial({ color: 0x6f5a48, roughness: 0.55 });
+  const raised = new THREE.MeshStandardMaterial({ color: 0x7c6652, roughness: 0.5 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xc9a95a, metalness: 0.8, roughness: 0.3 });
+  const leaf = new THREE.Group();
+  leaf.position.set(0, 1.02, 0.35);
+  leaf.rotation.y = Math.PI / 2; // its width along z, its face into the room
+  leaf.add(easedSlab(0.7, 2.04, 0.045, 0.008, paint));
+  for (const [x, y, w, h] of [[-0.16, 0.5, 0.24, 0.78], [0.16, 0.5, 0.24, 0.78], [-0.16, -0.5, 0.24, 0.7], [0.16, -0.5, 0.24, 0.7]]) {
+    const panel = easedSlab(w, h, 0.02, 0.012, raised);
+    panel.position.set(x, y, 0.022);
+    leaf.add(panel);
+  }
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 20, 14), brass);
+  knob.position.set(-0.28, 0, 0.07);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.016, 0.05, 14), brass);
+  stem.rotation.x = Math.PI / 2;
+  stem.position.set(-0.28, 0, 0.045);
+  leaf.add(knob, stem);
+  hinge.add(leaf);
+  return hinge;
+}
+
+const kitchenThings = {};
+
+function buildKitchenScene() {
+  const people = { John: { ...STORY_PEOPLE.John, boots: true }, Anna: KITCHEN_ANNA };
+  for (const [who, spec] of Object.entries(people)) {
+    const person = makePerson(spec);
+    if (who === "Anna") person.group.scale.setScalar(0.94); // the shorter of the two
+    kitchenRoot.add(person.group);
+    kitchenCast[who] = person;
+  }
+  const things = kitchenThings;
+  things.keys = makeTruckKeys();
+  things.cup = makeTeaMug();
+  things.door = makeFlatDoor();
+  // the sky at the window, behind its bars: cold blue, warming as the day comes
+  things.sky = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.0), new THREE.MeshBasicMaterial({ color: 0x14264a }));
+  things.sky.position.set(0, 1.5, -1.724);
+  // the window is the main light; the lamp only lifts the shadows
+  things.dawn = new THREE.DirectionalLight(0x86a8ff, 1.8);
+  things.dawn.position.set(-0.9, 2.6, 1.4);
+  things.dawn.target.position.set(-0.6, 1.0, -0.8);
+  things.glow = new THREE.PointLight(0x6f94ff, 1.2, 5);
+  things.glow.position.set(0, 1.7, -1.45);
+  things.lamp = new THREE.PointLight(0xffb070, 0.9, 6);
+  things.lamp.position.set(0.2, 1.75, -0.2);
+  things.ambient = new THREE.AmbientLight(0x6c80ac, 0.95);
+  // John's laces: one from the left boot to each hand, then the tied bow
+  const cord = new THREE.MeshStandardMaterial({ color: 0xd8b878, roughness: 0.8, emissive: 0x2a2010 });
+  things.laces = ["L", "R"].map(() => new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 8), cord));
+  things.bow = new THREE.Group();
+  for (const s of [1, -1]) {
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0035, 8, 20), cord);
+    loop.position.set(s * 0.015, 0, 0);
+    loop.scale.y = 0.55;
+    loop.rotation.z = -s * 0.35;
+    things.bow.add(loop);
+  }
+  things.bow.position.set(0, 0.04, 0.07);
+  kitchenCast.John.bones.footL.add(things.bow);
+  kitchenRoot.add(...things.laces);
+  // the room carried on past its open front, so a wide window never looks into nothing
+  const plaster = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.8, 0.76, 0.68), roughness: 0.9 });
+  const boards = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.42, 0.28, 0.18), roughness: 0.55 });
+  for (const [w, h, at, turn, material] of [
+    [4, 4, [0, 0, 2], [-Math.PI / 2, 0, 0], boards], [4, 4, [0, 2.9, 2], [Math.PI / 2, 0, 0], plaster],
+    [4, 2.9, [-2, 1.45, 2], [0, Math.PI / 2, 0], plaster], [4, 2.9, [2, 1.45, 2], [0, -Math.PI / 2, 0], plaster]
+  ]) {
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+    wall.position.set(...at);
+    wall.rotation.set(...turn);
+    wall.receiveShadow = true;
+    kitchenRoot.add(wall);
+  }
+  kitchenRoot.add(makeHouseBrochure(), things.keys, things.cup, things.door, things.sky, things.dawn, things.dawn.target, things.glow, things.lamp, things.ambient);
+  kitchenBuilt = true;
+}
+
+const COLD_SKY = new THREE.Color(0x14264a);
+const WARM_SKY = new THREE.Color(0x5d6f8c);
+const COLD_LIGHT = new THREE.Color(0x86a8ff);
+const WARM_LIGHT = new THREE.Color(0xf0d8c4);
+
+// A point of the kitchen, in a person's own space.
+function kitchenToPerson(person, v) {
+  person.group.updateMatrixWorld(true);
+  return person.group.worldToLocal(kitchenRoot.localToWorld(v.clone()));
+}
+
+// Stands, walks, and sets the whole body back to rest before the acting of this moment.
+function kitchenStance(person, who, t, bend) {
+  const R = person.rest;
+  const b = person.bones;
+  const at = vk(KITCHEN_WALK[who], t);
+  const moved = at.distanceTo(vk(KITCHEN_WALK[who], t - 0.08));
+  const walking = Math.min(1, moved / 0.025);
+  const phase = t * 7.2;
+  person.group.position.copy(at);
+  person.group.rotation.y = keyed(KITCHEN_TURN[who], t);
+  b.hips.position.set(R.hips.x, R.hips.y - 0.45 * bend - 0.025 * walking + Math.abs(Math.sin(phase)) * 0.012 * walking, R.hips.z - 0.17 * bend);
+  b.hips.rotation.set(0, 0, 0);
+  const breath = Math.sin(t * 1.5 + (who === "Anna" ? 1.4 : 0)) * 0.01;
+  b.spine.rotation.set(0.76 * bend + breath, 0, 0);
+  b.chest.rotation.set(0.56 * bend + breath * 0.6, 0, 0);
+  for (const [S, s] of [["L", 1], ["R", -1]]) {
+    const ph = phase + (s > 0 ? 0 : Math.PI);
+    const foot = R["foot" + S].clone();
+    foot.z += Math.sin(ph) * 0.2 * walking + (s > 0 ? 0.2 * bend : -0.04 * bend); // the left boot, being laced, goes forward
+    foot.y += Math.max(0, Math.cos(ph)) * 0.07 * walking;
+    reach(person, "thigh" + S, "shin" + S, "foot" + S, foot, V3(s * 0.16, 0.6, 1.6), V3(0, 0, 1));
+    setPersonQuat(person, "foot" + S, new THREE.Quaternion());
+    b["arm" + S].quaternion.identity();
+    b["fore" + S].quaternion.identity();
+    b["hand" + S].quaternion.identity();
+    b["arm" + S].rotation.x = -Math.sin(ph) * 0.28 * walking;
+    curlHand(person, S, 0.28, 0.2);
+  }
+}
+
+// Puts a hand `weight` of the way from where it hangs to `target` (person space).
+function kitchenReach(person, S, target, weight) {
+  if (weight <= 0.001) return;
+  const s = S === "L" ? 1 : -1;
+  const hang = personPos(person, "hand" + S);
+  reach(person, "arm" + S, "fore" + S, "hand" + S, hang.lerp(target, weight), V3(s * 0.55, 0.9, -0.5), V3(0, 0, -1));
+}
+
+// Looks at a point as people do: the head turns to it, never past the shoulder, the
+// aim moving over smoothly, and the eyes stay near the middle of their lids.
+function kitchenGaze(person, target, dt) {
+  person.aim = person.aim ? person.aim.lerp(target, Math.min(1, dt * 3)) : target.clone();
+  const head = personPos(person, "head");
+  const d = person.aim.clone().sub(head);
+  const flat = Math.max(0.5, Math.hypot(d.x, d.z));
+  const round = Math.atan2(d.x, d.z);
+  const yaw = Math.abs(round) > 2.2 ? 0 : THREE.MathUtils.clamp(round, -0.85, 0.85);
+  const rise = THREE.MathUtils.clamp(Math.atan2(d.y, flat), -0.55 - (person.down || 0), 0.15); // further down when bent to it
+  lookAt(person, head.add(V3(Math.sin(yaw) * flat, Math.tan(rise) * flat, Math.cos(yaw) * flat)), dt);
+  for (const S of ["L", "R"]) {
+    const eye = person.bones["eye" + S].rotation;
+    eye.x = THREE.MathUtils.clamp(eye.x, -0.04, 0.16);
+    eye.y = THREE.MathUtils.clamp(eye.y, -0.14, 0.14);
+    const heavy = 0.06 + (person.droop || 0); // tired, or closing softly
+    person.bones["lid" + S].rotation.x = heavy + person.blink * (0.72 - heavy) + Math.max(0, eye.x) * 0.6;
+    person.bones["lowLid" + S].rotation.x = Math.max(0, eye.x) * 0.25 - person.blink * 0.05;
+  }
+}
+
+// Draws the actors and the things they handle at `t` seconds into Scene 2.
+function poseKitchen(t, dt, speaking) {
+  const { John, Anna } = kitchenCast;
+  const things = kitchenThings;
+  John.group.visible = t >= 0.7 && t < 26.95; // the empty kitchen, he walks in; later he has gone
+  Anna.group.visible = t >= 4;
+  kitchenRoot.updateMatrixWorld(true);
+  const bend = keyed([[3.3, 0], [4, 1], [9, 1], [10, 0]], t); // down to his boot, upright for the two-shot
+  const kiss = keyed([[22.8, 0], [23.4, 1], [23.9, 1], [24.4, 0]], t);
+  const lean = keyed([[28.2, 0], [28.8, 1], [29.35, 0.15], [29.9, 0.15], [30.4, 1], [31.0, 0]], t);
+  kitchenStance(John, "John", t, bend);
+  kitchenStance(Anna, "Anna", t, 0);
+  John.bones.spine.rotation.x += 0.17 * kiss;
+  John.bones.chest.rotation.x += 0.11 * kiss;
+  Anna.bones.spine.rotation.x += 0.24 * lean;
+  kitchenRoot.updateMatrixWorld(true);
+
+  // John: both hands on the left boot's lace, drawing it tight until it is tied
+  if (bend > 0.01) {
+    const lacing = 1 - keyed([[8.6, 0], [9, 1]], t);
+    for (const [S, s] of [["L", 1], ["R", -1]]) {
+      const pull = Math.max(0, Math.sin(t * 4.5 + (s > 0 ? 0 : 1.4))) * lacing;
+      kitchenReach(John, S, V3(0.095 + s * (0.045 + 0.09 * pull), 0.2 + 0.1 * pull, 0.26), bend);
+      curlHand(John, S, 0.65, 0.5);
+    }
+  }
+  kitchenRoot.updateMatrixWorld(true);
+  const boot = kitchenRoot.worldToLocal(John.bones.footL.localToWorld(things.bow.position.clone()));
+  ["L", "R"].forEach((S, i) => {
+    things.laces[i].visible = John.group.visible && bend > 0.9 && t < 9;
+    stretchLace(things.laces[i], boot, kitchenRoot.worldToLocal(John.bones["index2" + S].getWorldPosition(V3())));
+  });
+  things.bow.visible = t >= 9;
+  // John: the keys and fob off the hook, then out of the door with them
+  const hook = V3(...KITCHEN_HOOK);
+  if (t > 24.8 && t < 25.5) {
+    kitchenReach(John, "R", kitchenToPerson(John, hook.clone().add(V3(0.04, -0.01, 0))), keyed([[24.8, 0], [25.35, 1]], t));
+    curlHand(John, "R", 0.55, 0.4);
+  } else if (t >= 25.5) {
+    const carry = V3(-0.24, 1.02, 0.2);
+    reach(John, "armR", "foreR", "handR", kitchenToPerson(John, hook).lerp(carry, keyed([[25.5, 0], [26.0, 1]], t)), V3(-0.55, 0.9, -0.5), V3(0, 0, -1));
+    curlHand(John, "R", 0.75, 0.6);
+  }
+  kitchenRoot.updateMatrixWorld(true);
+  if (t < 25.35) things.keys.position.copy(hook);
+  else things.keys.position.copy(kitchenRoot.worldToLocal(John.bones.handR.getWorldPosition(V3()))).y -= 0.03;
+  things.keys.visible = t < 26.95;
+  things.keys.rotation.y = keyed([[25.3, Math.PI / 2], [25.9, 0.5], [26.4, 0.1]], t); // flat to the wall, then to the light
+  things.keys.userData.badge.emissiveIntensity = 0.2 + 0.9 * keyed([[25.55, 0], [25.8, 1], [26.1, 0]], t); // the badge catches it
+  // the door: open for him, then closed softly
+  things.door.rotation.y = -1.45 * keyed([[25.75, 0], [26.25, 1], [26.95, 1], [27.8, 0]], t);
+
+  // Anna: the cold tea up, looked at, and put down
+  const cup = vk([[28.8, KITCHEN_CUP], [29.35, [0.8, 1.08, -0.4]], [29.9, [0.8, 1.08, -0.4]], [30.4, KITCHEN_CUP]], t);
+  things.cup.position.copy(cup);
+  things.cup.rotation.y = -0.6;
+  const holding = keyed([[28.2, 0], [28.8, 1], [30.4, 1], [31.0, 0]], t);
+  if (holding > 0.001) {
+    kitchenReach(Anna, "R", kitchenToPerson(Anna, cup.clone().add(V3(0.075, 0.05, 0.02))), holding);
+    aimHand(Anna, "R", V3(0.35, -0.1, 0.93).normalize(), V3(1, 0, -0.35).normalize());
+    curlHand(Anna, "R", 0.5, 0.45, 0.05);
+  }
+
+  // where they look: eyes meet only at the kiss and, side by side, on the brochure
+  const face = (who, down = 0) => kitchenCast[who].group.position.clone().add(V3(0, (who === "Anna" ? 1.48 : 1.58) - down, 0));
+  const brochure = V3(...KITCHEN_BROCHURE);
+  const books = V3(0, 0.84, -0.5);
+  John.down = 0.75 * bend;
+  const johnLooks = bend > 0.5 ? boot : t < 3.4 ? hook : t < 12.9 ? books : t < 22.2 ? brochure : t < 24.5 ? face("Anna", -0.05) : t < 25.6 ? hook : V3(-3, 1.4, -0.4);
+  const annaLooks = t < 11.3 ? face("John", 0.35 + 0.5 * bend) : t < 13.9 ? brochure : t < 16.1 ? face("John", 0.3) : t < 22.3 ? brochure
+    : t < 24.6 ? face("John", 0.12) : t < 28 ? face("John", 0.3) : t < 30 ? cup : V3(-1.9, 1.0, -0.4); // then after him, to the door
+  for (const [who, person, looks] of [["John", John, johnLooks], ["Anna", Anna, annaLooks]]) {
+    const line = speaking.find((l) => l.who === who);
+    const level = line ? storyVoiceLevel(line.file, line.at) || 0 : 0;
+    const nod = who === "Anna" && t > 11.5 && t < 12.9 ? Math.sin(((t - 11.5) / 1.4) * Math.PI * 4) * 0.09 : 0;
+    person.nod = level * 0.04 + nod;
+    person.tilt = who === "Anna" ? keyed([[4.4, 0], [5, 0.07], [10, 0.03], [28, 0], [30.2, 0.06]], t) : 0;
+    blinkStep(person, t);
+    person.droop = who === "John" ? 0.17 : 0.4 * kiss;
+    kitchenGaze(person, kitchenToPerson(person, looks), dt);
+    kitchenFace(person, who, t, dt, speaking);
+  }
+  John.bones.head.rotation.x += 0.34 * kiss;
+  Anna.bones.head.rotation.x += 0.28 * kiss;
+
+  const day = keyed([[0, 0], [32, 1]], t);
+  things.sky.material.color.copy(COLD_SKY).lerp(WARM_SKY, day);
+  things.dawn.color.copy(COLD_LIGHT).lerp(WARM_LIGHT, day);
+  things.dawn.intensity = 1.8 + 0.7 * day;
+  things.glow.color.copy(things.dawn.color);
+}
+
 function buildStory() {
   const seat = xmasAt(HarbourA, STORY_SEAT.a, STORY_SEAT.b, 0.75); // on the walkway (its top is 0.75 above the land)
   const out = xmasAt(HarbourA, STORY_SEAT.a + 1, STORY_SEAT.b, 0.75).sub(seat); // out to sea
@@ -16846,7 +17445,7 @@ function buildStory() {
   storyRoot.rotation.y = Math.atan2(out.x, out.z);
   storyRoot.scale.setScalar(STORY_M);
   for (const [who, spec] of Object.entries(STORY_PEOPLE)) {
-    const person = makePerson(spec);
+    const person = makePerson({ ...spec, silhouette: true });
     person.group.position.set(...spec.at);
     storyRoot.add(person.group);
     storyCast[who] = person;
@@ -16915,7 +17514,7 @@ function makeStoryShip() {
 
 // ---- What the boys do, second by second (story.js gives the lines' times).
 function storyLineAt(file) {
-  return HarbourStory.CHAPTER_ONE_OPENING[0].lines.find((l) => l.file === file).t;
+  return HarbourStory.CHAPTER_ONE_OPENING.find((s) => s.id === "seawall").lines.find((l) => l.file === file).t;
 }
 
 // Mouth: opens with the voice's loudness (audio.js), or a talking rhythm without it.
@@ -17029,11 +17628,92 @@ function poseJohn(p, t, dt, speaking) {
   b.jaw.rotation.x = mouthFor(p, "John", speaking);
 }
 
+// ---- The phone insert: adult John's hand and phone in a dark room (his frame, metres).
+const PHONE_AT = V3(-0.045, 1.2, 0.36);
+
+// The screen: the sender and the message, wrapped to the glass.
+function phonePicture({ from, text }) {
+  return canvasPicture(460, 986, (g, w, h) => {
+    g.fillStyle = "#0b1620";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#7fd0ff";
+    g.font = "bold 70px Consolas, monospace";
+    g.textAlign = "center";
+    g.fillText(from, w / 2, 190);
+    g.fillRect(40, 235, w - 80, 3);
+    g.font = "54px Segoe UI, sans-serif";
+    g.textAlign = "left";
+    const lines = [""];
+    for (const word of text.split(" ")) {
+      const longer = `${lines[lines.length - 1]} ${word}`.trim();
+      if (g.measureText(longer).width > w - 130 && lines[lines.length - 1]) lines.push(word);
+      else lines[lines.length - 1] = longer;
+    }
+    g.fillStyle = "#23394a";
+    g.fillRect(35, 300, w - 70, lines.length * 74 + 60);
+    g.fillStyle = "#f2f8ff";
+    lines.forEach((line, i) => g.fillText(line, 65, 380 + i * 74));
+  });
+}
+
+function buildPhoneScene() {
+  const John = makePerson(STORY_PEOPLE.John);
+  John.bones.head.scale.setScalar(0.001); // his face is never in this picture
+  const phone = new THREE.Group();
+  const body = easedSlab(0.076, 0.156, 0.009, 0.012, new THREE.MeshStandardMaterial({ color: 0x12151a, roughness: 0.35, metalness: 0.4 }));
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.069, 0.148), new THREE.MeshBasicMaterial({ map: phonePicture(HarbourStory.PHONE_SCENE.message), color: 0x000000, fog: false }));
+  glass.position.z = 0.0053;
+  phone.add(body, glass);
+  // held up towards his eyes: n out of the glass, u to the top of the phone, r to its right
+  const n = V3(...HarbourStory.PHONE_SCENE.camera[0].pos).sub(PHONE_AT).normalize();
+  const u = V3(0, 1, 0).addScaledVector(n, -n.y).normalize();
+  const r = new THREE.Vector3().crossVectors(u, n);
+  phone.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r, u, n));
+  const at = (x, y, z) => PHONE_AT.clone().addScaledVector(r, x).addScaledVector(u, y).addScaledVector(n, z);
+  const light = new THREE.PointLight(0xa8c8ff, 0, 0.9 * STORY_M);
+  light.position.copy(at(0, 0.02, 0.09));
+  const dim = new THREE.AmbientLight(0x2c3a5c, 0.25);
+  const dark = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 12), new THREE.MeshBasicMaterial({ color: 0x010204, side: THREE.BackSide, fog: false }));
+  dark.position.copy(PHONE_AT);
+  phoneRoot.add(John.group, phone, light, dim, dark);
+  phoneRoot.updateMatrixWorld(true);
+  // his right hand behind it, fingers round the far edge, the thumb on the near one
+  reach(John, "armR", "foreR", "handR", at(0.03, -0.108, -0.028), V3(-0.5, 0.8, -0.1), V3(0, 0, -1));
+  aimHand(John, "R", r.clone().multiplyScalar(-0.62).addScaledVector(u, 0.78).normalize(), n);
+  curlHand(John, "R", 0.22, 0.2);
+  aimThumb(John, "R", at(0.04, -0.058, 0.012));
+  Object.assign(phoneThings, { John, phone, glass, light });
+}
+
+// The phone buzzes, lights with the message, and goes dark again.
+function posePhone(t) {
+  const { on, off } = HarbourStory.PHONE_SCENE.screen;
+  const lit = keyed([[on, 0], [on + 0.15, 1], [off, 1], [off + 0.3, 0]], t);
+  phoneThings.glass.material.color.setScalar(lit * 2.2);
+  phoneThings.light.intensity = lit * 0.04 * STORY_M * STORY_M;
+  const buzz = t > on && t < on + 0.45 ? Math.sin(t * 150) * 0.0012 : 0;
+  phoneThings.phone.position.copy(PHONE_AT).x += buzz;
+}
+
 // Draws one frame of the opening: the camera follows the scene's shots, the
 // ships are hidden, and the sea and sky are drawn as usual.
 function renderStory(dt) {
   if (!storyBuilt) buildStory();
-  storyRoot.visible = true;
+  const { sceneId } = game.story.state();
+  const kitchenShown = sceneId === "flat";
+  const room = kitchenShown ? kitchenRoot : sceneId === "phone" ? phoneRoot : null; // the indoor scenes
+  storyRoot.visible = !room;
+  kitchenRoot.visible = kitchenShown;
+  phoneRoot.visible = room === phoneRoot;
+  if (kitchenShown && !kitchenBuilt) buildKitchenScene();
+  if (room === phoneRoot && !phoneThings.phone) buildPhoneScene();
+  if (room) {
+    for (const c of scene.children) {
+      if (c === room || c === storyRoot || c.isLight || !c.visible) continue;
+      c.visible = false;
+      storyHidden.push(c);
+    }
+  }
   const hide = [...[...shipObjects.values()].map((o) => o.root), ...berthMarkers.map((m) => m.group), harbourBRoot];
   for (const o of hide) {
     if (o && o.visible) {
@@ -17050,6 +17730,10 @@ function renderStory(dt) {
     poseJohn(storyCast.John, t, Math.min(0.1, step), state.speaking);
     storyShip.position.set(...STORY_SHIP_AT(t)).setY(storySeaY);
   }
+  if (kitchenShown) {
+    poseKitchen(t, Math.min(0.1, step), state.speaking);
+  }
+  if (room === phoneRoot) posePhone(t);
   if (!storyLens.saved) {
     const u = skyDome.material.uniforms;
     Object.assign(storyLens, {
@@ -17071,9 +17755,10 @@ function renderStory(dt) {
     sun.color.setRGB(1, 0.6, 0.32);
   }
   if (state.camera) {
-    camera.position.copy(storyRoot.localToWorld(V3(...state.camera.pos)));
+    const frame = room || storyRoot;
+    camera.position.copy(frame.localToWorld(V3(...state.camera.pos)));
     camera.up.set(0, 1, 0);
-    camera.lookAt(storyRoot.localToWorld(V3(...state.camera.look)));
+    camera.lookAt(frame.localToWorld(V3(...state.camera.look)));
     camera.fov = state.camera.fov;
   }
   camera.near = 0.03;
@@ -17092,16 +17777,30 @@ function renderStory(dt) {
   driftClouds(skyDome, dt);
   composer.passes[0].scene = scene;
   composer.passes[0].camera = camera;
+  centreSea(camera.position);
+  imageStatics(null);
   applyFogFor(camera);
   sun.intensity = 2.2;
   hemiLight.intensity = 0.08;
   scene.fog.color.setRGB(1.6, 0.85, 0.5);
+  if (room) {
+    if (!kitchenLightsSaved) kitchenLightsSaved = { sun: sun.intensity, hemi: hemiLight.intensity };
+    sun.intensity = 0;
+    hemiLight.intensity = 0;
+  }
   composer.render(dt);
 }
 
 // Puts the ships back and hides the opening again (when the story ends or is left).
 function endStory() {
   storyRoot.visible = false;
+  kitchenRoot.visible = false;
+  phoneRoot.visible = false;
+  if (kitchenLightsSaved) {
+    sun.intensity = kitchenLightsSaved.sun;
+    hemiLight.intensity = kitchenLightsSaved.hemi;
+    kitchenLightsSaved = null;
+  }
   for (const root of storyHidden) root.visible = true;
   storyHidden = [];
   if (storyLens.saved) {
@@ -17215,6 +17914,16 @@ function useCruiseModel(o, ship) {
 // they have loaded (or if they can't), the code-built ones are shown.
 const DOCK_PROPS = ["bollard", "crate", "bottle", "barrier", "cone", "block", "cap", "shore", "scaffold"]; // dock_model.py PROPS
 let dockModels = null; // { crane, props: geometry by name, propsMaterial, concrete }
+
+async function loadKitchenModel() {
+  const kitchen = await loadModel("kitchen");
+  const parts = kitchen.parts.map((geometry) => mesh(geometry, kitchen.material));
+  for (const part of parts) {
+    part.raycast = () => {};
+    part.castShadow = part.receiveShadow = true;
+  }
+  kitchenRoot.add(...parts);
+}
 
 async function loadDockModels() {
   const [crane, props, concrete, orm, normalMap] = await Promise.all([loadModel("crane"), loadModel("props"), modelPicture("concrete_color"), modelPicture("concrete_orm"), modelPicture("concrete_normal")]);
@@ -18075,7 +18784,6 @@ function setHarbourEra(old) {
     e.modern.visible = !old;
     if (e.old) e.old.visible = old;
   }
-  for (const part of buoyParts) part.im.visible = part.old === old;
 }
 
 function dismantleOldPorts() {
@@ -19205,7 +19913,6 @@ function updateMissionScene() {
   const hideFalls = !!f && !!(binocularGlass("p1") || binocularGlass("p2")) && !fallsSighted();
   water.material.uniforms.gorge.value.set(f ? f.x + f.dx * CAVE.drop - HALF_W : 0, f ? f.y + f.dy * CAVE.drop - HALF_H : 0, f ? f.dx : 0, f ? f.dy : 0);
   water.material.uniforms.gorgeSize.value.set(f && !hideFalls ? CAVE.mouthHalf : 0, f && !hideFalls ? PIT_LENGTH : 0);
-  for (const part of buoyParts) part.im.count = m ? 0 : buoys.length; // no buoy line across the land
   if (!m) return;
   if (!missionScene) {
     const root = new THREE.Group();
@@ -19311,7 +20018,6 @@ if (renderer) {
     buildEnvironment();
     buildHarbour(HarbourA, 0x2f8f62, 4211);
     harbourBRoot = buildHarbour(HarbourB, 0x3f6fb8, 9277);
-    buildBuoys();
     buildDistantIslands();
     new ResizeObserver(resize).observe(canvas3d);
     const gpu = detectGpu();
@@ -19322,6 +20028,7 @@ if (renderer) {
     view3d.shipTop = (ship) => shipObjects.get(ship)?.top ?? 40;
     view3d.setGraphicsMode = setGraphicsMode;
     view3d.endStory = endStory;
+    view3d.seaShift = seaShift;
     // A new round or level: no fading tsunami wave carried over (game.js resetSea).
     view3d.resetSea = () => {
       seaState.tsuAmp = 0;
@@ -19331,7 +20038,8 @@ if (renderer) {
     const models = Promise.all([
       loadTugModel().catch((err) => console.warn("[3D] Tug model not loaded, using the plain tug:", err)),
       loadDockModels().catch((err) => console.warn("[3D] Dockyard models not loaded, using the plain dockyard:", err)),
-      loadCruiseModel().catch((err) => console.warn("[3D] Cruise liner model not loaded, using the plain one:", err))
+      loadCruiseModel().catch((err) => console.warn("[3D] Cruise liner model not loaded, using the plain one:", err)),
+      loadKitchenModel().catch((err) => console.warn("[3D] Kitchen not loaded:", err))
     ]);
     graphicsChoice = loadGraphicsChoice();
     if (graphicsChoice) applyChosenGraphicsMode();

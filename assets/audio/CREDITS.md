@@ -20,8 +20,8 @@ listed here so the source of every file is known.
 | lava_loop | [Rumbling sound effects](https://opengameart.org/content/rumbling-sound-effects) | bretbernhoft |
 
 Licences were checked on each page on 2026-11-21; all show "CC0".
-Sounds not listed here (sonic weapon, ship's horn, creaking hull, eruption
-crackles, alert tones) are generated in code by audio.js.
+Sounds not listed here (sonic weapon, the ship's horn in play, creaking hull,
+eruption crackles, alert tones) are generated in code by audio.js.
 
 ## Added later
 
@@ -33,3 +33,9 @@ crackles, alert tones) are generated in code by audio.js.
 | level_complete | [Just a random fanfare](https://opengameart.org/content/just-a-random-fanfare) (CC0) | Spring Spring |
 
 All CC0, licences checked on 2026-11-21.
+
+| Game file | Source | Author |
+|---|---|---|
+| ship_horn (the story's horn) | [Cruise ship Albatros ship horn](https://commons.wikimedia.org/wiki/File:Cruise_ship_Albatros_ship_horn.ogg) (Wikimedia Commons): the second blast, 12.9–18.0 s, wind rumble filtered out, faded | Tvabutzku1234 |
+
+CC0, licence checked on 2026-11-30.
