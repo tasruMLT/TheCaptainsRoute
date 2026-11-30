@@ -11592,7 +11592,7 @@ function handleKeyDown(e) {
     if (e.code === "KeyO") {
       openShop("p1");
     }
-    if (e.code === "KeyM") {
+    if (e.code === "KeyU") {
       openCrewScreen("p1");
     }
     if (e.code === "KeyL") {
@@ -11644,7 +11644,7 @@ function handleKeyDown(e) {
     if (e.code === "KeyO" && !game.midGameChange) {
       openShop(game.shipSelectSlot);
     }
-    if (e.code === "KeyM" && !game.midGameChange) {
+    if (e.code === "KeyU" && !game.midGameChange) {
       const picked = getShipDefinition(game.shipSelections[game.shipSelectSlot]);
       if (isShipOwned(purseFor(getProfile(game.shipSelectSlot)), picked)) openCrewScreen(game.shipSelectSlot, picked.id, "shipSelect");
       else setUiMessage(`${picked.name} is not yours yet, so it has no crew`);
@@ -11729,6 +11729,16 @@ function handleKeyDown(e) {
     if (e.code === game.settings.keybinds.p2Attack && mode === "local" && game.player2) {
       attack(game.player2, pickAttackTarget(game.player2, game.player1));
     }
+  }
+
+  // M key toggles audio mute globally (after game-state handlers so Captain screen can use M)
+  if (e.code === "KeyM" && !game.keyRebindAction && gameState !== "captain") {
+    e.preventDefault();
+    if (!sfx.out) return;
+    const target = sfx.out.gain.value > 0 ? 0 : soundLevel().volume;
+    sfx.out.gain.setTargetAtTime(target, game.audioContext.currentTime, 0.1);
+    setUiMessage(target > 0 ? "Audio: On" : "Audio: Muted");
+    return;
   }
 }
 

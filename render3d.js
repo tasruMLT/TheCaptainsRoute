@@ -16532,6 +16532,7 @@ function makePerson(spec) {
     const A = rest["foot" + S];
     const along = crossAxes(V3(0, 0, 1), V3(1, 0, 0));
     const shoe = [
+      [-0.075, 0.001, 0.001, 0.045], // heel cap
       [-0.068, 0.028, 0.03, 0.045], [-0.058, 0.037, 0.045, 0.05], [-0.03, 0.042, 0.054, 0.055], [0, 0.044, 0.054, 0.055],
       [0.05, 0.046, 0.044, 0.048], [0.1, 0.047, 0.035, 0.04], [0.15, 0.043, 0.027, 0.033], [0.18, 0.035, 0.02, 0.028],
       [0.195, 0.02, 0.012, 0.024], [0.2, 0.002, 0.002, 0.022]
@@ -16539,11 +16540,29 @@ function makePerson(spec) {
     const footW = [["foot" + S, 1]];
     loft(shoes, shoe.map(([z, rx, ry, y]) => ({ c: V3(A.x, y, A.z + z), ...along, rx, ry, w: footW, p: 2.4 })), 28, [1, 1, 1], null);
     for (let i = shoes.pos.length - 29 * shoe.length * 3; i < shoes.pos.length; i += 3) shoes.pos[i + 1] = Math.max(shoes.pos[i + 1], 0.02);
-    loft(soles, shoe.map(([z, rx, , y]) => ({ c: V3(A.x, 0.011, A.z + z + 0.002), ...along, rx: rx + 0.004, ry: 0.0105, w: footW, p: 3 })), 24, [1, 1, 1], null);
+    // extend soles to include the heel back
+    const soleShoeFull = [
+      [shoe[0][0], shoe[0][1] + 0.004, 0.0105],  // start from the cap point
+      ...shoe.slice(1).map(([z, rx]) => [z, rx + 0.004, 0.0105])
+    ];
+    loft(soles, soleShoeFull.map(([z, rx, ry]) => ({ c: V3(A.x, 0.011, A.z + z + 0.002), ...along, rx, ry, w: footW, p: 3 })), 24, [1, 1, 1], null);
+    // heel back cap: fill the entire elliptical opening at the heel
+    const heelZ = A.z + shoe[0][0];
+    const heelRx = shoe[0][1];
+    const heelRy = shoe[0][2];
+    const heelY = shoe[0][3];
+    grid(shoes, 12, 20, (r, k) => {
+      const v = r / 12;
+      const theta = (k / 20) * Math.PI * 2;
+      const x = A.x + along.u.x * heelRx * Math.cos(theta) + along.v.x * heelRy * Math.sin(theta);
+      const y = heelY + (1 - v) * (heelY - 0.02);
+      const z = heelZ + along.u.z * heelRx * Math.cos(theta) + along.v.z * heelRy * Math.sin(theta);
+      return { p: V3(x, y, z), col: [1, 1, 1], w: footW };
+    });
   }
   const leather = spec.shoes === "leather";
-  finishPart(shoes, leather ? new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.38, metalness: 0.05 }) : clothMaterial("canvas", 0xeeeeea, 0.02), person);
-  finishPart(soles, new THREE.MeshStandardMaterial({ color: leather ? 0x1a1310 : 0xf4f4f2, roughness: 0.8 }), person);
+  finishPart(shoes, leather ? new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.38, metalness: 0.05, side: THREE.DoubleSide }) : clothMaterial("canvas", 0xeeeeea, 0.02), person);
+  finishPart(soles, new THREE.MeshStandardMaterial({ color: leather ? 0x1a1310 : 0xf4f4f2, roughness: 0.8, side: THREE.DoubleSide }), person);
   return person;
 }
 
@@ -17029,8 +17048,8 @@ function renderStory(dt) {
   if (state.sceneId === "seawall") {
     poseMarco(storyCast.Marco, t, Math.min(0.1, step), state.speaking);
     poseJohn(storyCast.John, t, Math.min(0.1, step), state.speaking);
+    storyShip.position.set(...STORY_SHIP_AT(t)).setY(storySeaY);
   }
-  storyShip.position.set(...STORY_SHIP_AT(t)).setY(storySeaY);
   if (!storyLens.saved) {
     const u = skyDome.material.uniforms;
     Object.assign(storyLens, {

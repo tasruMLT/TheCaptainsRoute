@@ -1002,9 +1002,9 @@ function updateSound(dt) {
 
   updateDockSound(t);
 
-  // The intro music gives way once a voyage starts.
-  if (sfx.intro && gameState === "playing") {
-    sfx.intro.gain.setTargetAtTime(0.0001, t, 0.6);
+  // The intro music gives way once a voyage starts or the story begins.
+  if (sfx.intro && (gameState === "playing" || gameState === "story")) {
+    sfx.intro.gain.setTargetAtTime(0.0001, t, 1.5);
     sfx.intro = null;
   }
 
@@ -1166,7 +1166,7 @@ function playStoryVoice(file, who) {
     let into = out;
     if (who === "Radio") {
       // a pocket radio's little speaker, a little way off on the wall
-      out.gain.value = 0.5;
+      out.gain.value = 0.85;
       const hp = ac.createBiquadFilter();
       hp.type = "highpass";
       hp.frequency.value = 420;
