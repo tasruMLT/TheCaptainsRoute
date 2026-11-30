@@ -19,10 +19,10 @@
       ],
       lines: [
         { t: 4, who: "Radio", file: "seawall-radio", text: "...fog clearing by morning, light winds from the south-west..." },
-        { t: 14, who: "Marco", file: "seawall-marco-1", text: "Next year they'll have one that fits in your pocket and talks back." },
-        { t: 22, who: "John", file: "seawall-john-1", text: "Ships don't talk. They go places." },
-        { t: 28, who: "Marco", file: "seawall-marco-2", text: "And where would you go?" },
-        { t: 36, who: "John", file: "seawall-john-2", text: "Wherever the curve of the sea ends." }
+        { t: 14, who: "Marco", file: "seawall-marco-1", text: "Those new handhelds fit in your pocket now. Talk back, even." },
+        { t: 22, who: "John", file: "seawall-john-1", text: "Ships don't talk, though. They just go." },
+        { t: 28, who: "Marco", file: "seawall-marco-2", text: "Go where?" },
+        { t: 36, who: "John", file: "seawall-john-2", text: "Anywhere past that light. Wherever the sea runs out." }
       ],
       cues: [{ t: 45, sound: "horn" }]
     },

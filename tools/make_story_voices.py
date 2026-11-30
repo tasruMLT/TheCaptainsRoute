@@ -21,10 +21,10 @@ VOICES = {
 }
 LINES = [
     ("Radio", "seawall-radio", "...fog clearing by morning, light winds from the south-west..."),
-    ("Marco", "seawall-marco-1", "Next year they'll have one that fits in your pocket and talks back."),
-    ("John", "seawall-john-1", "Ships don't talk. They go places."),
-    ("Marco", "seawall-marco-2", "And where would you go?"),
-    ("John", "seawall-john-2", "Wherever the curve of the sea ends."),
+    ("Marco", "seawall-marco-1", "Those new handhelds fit in your pocket now. Talk back, even."),
+    ("John", "seawall-john-1", "Ships don't talk, though. They just go."),
+    ("Marco", "seawall-marco-2", "Go where?"),
+    ("John", "seawall-john-2", "Anywhere past that light. Wherever the sea runs out."),
 ]
 
 

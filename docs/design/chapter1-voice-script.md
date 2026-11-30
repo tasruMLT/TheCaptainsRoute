@@ -19,10 +19,10 @@
 
 ## Scene 1: The Seawall (cold open)
 - **Radio:** ...fog clearing by morning, light winds from the south-west...
-- **Marco:** Next year they'll have one that fits in your pocket and talks back.
-- **John:** Ships don't talk. They go places.
-- **Marco:** And where would you go?
-- **John:** Wherever the curve of the sea ends.
+- **Marco:** Those new handhelds fit in your pocket now. Talk back, even.
+- **John:** Ships don't talk, though. They just go.
+- **Marco:** Go where?
+- **John:** Anywhere past that light. Wherever the sea runs out.
 
 ## Scene 2: The Flat (cold open)
 - **Anna:** You were up at three.
