@@ -19,6 +19,21 @@ version (`index.html`, `game.js`, `render3d.js`, `audio.js`, `style.css`, `asset
 - Bump `GAME_VERSION` in `game.js` with every change; the app's version follows it.
 - Player 2 has no touch controls on purpose (Android 2-player is planned as two networked phones).
 
+# Hidden places (standing rule)
+
+Hidden places (Harbour B, waterfalls, hidden creeks, a village or pilot camp the player must find,
+map edges, anything not yet sighted) are never given away. Before any change to game, mission,
+story, UI, briefing, chart, radar, navigator or dialogue text, verify that it reveals no hidden
+place: no name, label, map mark, chart line, bearing, course, coordinates, or description that
+points at it.
+
+- **Tips are allowed**, but they must be indirect hints about how to search, not references to a
+  specific place or a sighting ("Some creeks are blind" is fine; "the winch is up the creek to the
+  north-west" is not).
+- If a change could reveal a hidden place, do not ship it. Remove or reword it, then say so in
+  the reply.
+- Story text (the story log, intros, outros, site messages) follows the same rule.
+
 # Ropes (standing rule)
 
 Every rope in the 3D view, existing or new (mooring and tow lines, rigging, coils, tackles,

@@ -20,7 +20,15 @@ const types = {
 
 http
   .createServer((req, res) => {
-    let file = path.join(root, decodeURIComponent(req.url.split("?")[0]));
+    let file;
+    try {
+      file = path.join(root, decodeURIComponent(req.url.split("?")[0]));
+    } catch {
+      // A malformed percent-encoding ("%E0%A4%A") would otherwise throw and stop the whole server.
+      res.writeHead(400);
+      res.end("Bad request");
+      return;
+    }
     if (!file.startsWith(root)) {
       res.writeHead(403);
       res.end("Forbidden");

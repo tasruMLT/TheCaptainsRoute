@@ -1068,3 +1068,159 @@ function updateSound(dt) {
     sfx.nextFogHornAt = 0;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Christmas market (render3d.js updateChristmas): children chattering at the
+// stalls and fireworks now and then. Synthesised, so no recording is needed.
+// ---------------------------------------------------------------------------
+
+// A few bright, quick, rising notes like happy children's voices.
+function playChildChatter(x, y) {
+  const bus = soundBus(x, y, 0.3);
+  if (!bus) return;
+  const ac = game.audioContext;
+  let t = ac.currentTime;
+  const notes = 2 + Math.floor(Math.random() * 4);
+  for (let i = 0; i < notes; i += 1) {
+    const f = 620 + Math.random() * 520;
+    tone(bus, { start: t, from: f, to: f * (1.1 + Math.random() * 0.3), glide: 0.12, dur: 0.16, peak: 0.12, type: "triangle" });
+    t += 0.13 + Math.random() * 0.12;
+  }
+}
+
+// A firework bang: a short falling burst of noise.
+function playFireworkBang(x, y) {
+  const bus = soundBus(x, y, 0.5);
+  if (!bus) return;
+  burst(bus, { freq: 1400, freqTo: 300, dur: 0.9, peak: 0.5 });
+}
+
+// ---------------------------------------------------------------------------
+// The story's spoken lines (story.js, assets/audio/story). Decoded once and
+// played through the game's own mix, so they keep its volume and limiter. The
+// pocket radio sounds like one: a small speaker (band-limited) with a hiss under
+// it. Each clip's loudness, every 1/60 s, moves the speaker's mouth
+// (render3d.js). Without Web Audio the clip plays on its own and the mouth
+// moves to a plain talking rhythm.
+// ---------------------------------------------------------------------------
+
+const storyVoices = {}; // file -> { buffer, level: Float32Array, loading }
+const storyVoicesPlaying = [];
+const STORY_LEVEL_RATE = 60;
+
+function loadStoryVoices(files) {
+  const ac = game.audioContext;
+  if (!ac) return;
+  for (const file of files) {
+    if (storyVoices[file]) continue;
+    storyVoices[file] = { buffer: null, level: null };
+    fetch(`assets/audio/story/${file}.ogg`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+      .then((data) => ac.decodeAudioData(data))
+      .then((buffer) => {
+        storyVoices[file].buffer = buffer;
+        storyVoices[file].level = loudnessCurve(buffer);
+      })
+      .catch(() => {});
+  }
+}
+
+// Loudness 0..1 every 1/60 s, a little smoothed (lips do not snap shut).
+function loudnessCurve(buffer) {
+  const data = buffer.getChannelData(0);
+  const step = Math.max(1, Math.round(buffer.sampleRate / STORY_LEVEL_RATE));
+  const level = new Float32Array(Math.ceil(data.length / step));
+  let peak = 1e-6;
+  for (let i = 0; i < level.length; i += 1) {
+    let sum = 0;
+    const end = Math.min(data.length, (i + 1) * step);
+    for (let k = i * step; k < end; k += 1) sum += data[k] * data[k];
+    level[i] = Math.sqrt(sum / Math.max(1, end - i * step));
+    peak = Math.max(peak, level[i]);
+  }
+  let last = 0;
+  for (let i = 0; i < level.length; i += 1) {
+    const v = Math.min(1, level[i] / (peak * 0.8));
+    last = v > last ? last + (v - last) * 0.6 : last + (v - last) * 0.35;
+    level[i] = last;
+  }
+  return level;
+}
+
+// How loud a line is `at` seconds in (0..1), or null when its clip isn't decoded.
+function storyVoiceLevel(file, at) {
+  const v = storyVoices[file];
+  if (!v || !v.level) return null;
+  const i = Math.floor(at * STORY_LEVEL_RATE);
+  return i >= 0 && i < v.level.length ? v.level[i] : 0;
+}
+
+function playStoryVoice(file, who) {
+  const v = storyVoices[file];
+  const ac = game.audioContext;
+  if (v && v.buffer && sfx.out && ac && ac.state === "running") {
+    const src = ac.createBufferSource();
+    src.buffer = v.buffer;
+    const out = ac.createGain();
+    out.connect(sfx.out);
+    let into = out;
+    if (who === "Radio") {
+      // a pocket radio's little speaker, a little way off on the wall
+      out.gain.value = 0.5;
+      const hp = ac.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 420;
+      const lp = ac.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 3200;
+      const mid = ac.createBiquadFilter();
+      mid.type = "peaking";
+      mid.frequency.value = 1500;
+      mid.gain.value = 6;
+      hp.connect(mid);
+      mid.connect(lp);
+      lp.connect(out);
+      into = hp;
+      const hiss = ac.createBufferSource();
+      hiss.buffer = sfx.white;
+      hiss.loop = true;
+      const hissLevel = ac.createGain();
+      hissLevel.gain.value = 0.012;
+      hiss.connect(hissLevel);
+      hissLevel.connect(hp);
+      hiss.start(ac.currentTime, Math.random() * 2);
+      hiss.stop(ac.currentTime + v.buffer.duration + 0.25);
+      storyVoicesPlaying.push(hiss);
+    } else {
+      out.gain.value = 1;
+    }
+    src.connect(into);
+    src.start();
+    storyVoicesPlaying.push(src);
+    src.onended = () => {
+      const i = storyVoicesPlaying.indexOf(src);
+      if (i >= 0) storyVoicesPlaying.splice(i, 1);
+    };
+    return;
+  }
+  try {
+    const clip = new Audio(`assets/audio/story/${file}.ogg`);
+    clip.volume = Math.max(0, Math.min(1, soundLevel().volume * (who === "Radio" ? 0.5 : 1)));
+    clip.play().catch(() => {}); // a blocked or missing clip never stops the scene
+    storyVoicesPlaying.push(clip);
+  } catch (e) {
+    // no audio in this browser: the scene plays on without it
+  }
+}
+
+// Silences the lines still playing (the scene was skipped or left).
+function stopStoryVoices() {
+  for (const v of storyVoicesPlaying.splice(0)) {
+    try {
+      if (v.pause) v.pause();
+      else v.stop();
+    } catch (e) {
+      // already finished
+    }
+  }
+}

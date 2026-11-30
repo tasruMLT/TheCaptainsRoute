@@ -1,6 +1,6 @@
 // Shown in the Settings menu. Bump it with each release so players (and
 // bug reports) can tell which build is running.
-const GAME_VERSION = "2.140.4";
+const GAME_VERSION = "2.143.0";
 
 const canvas = document.getElementById("gameCanvas");
 if (!(canvas instanceof HTMLCanvasElement)) {
@@ -844,7 +844,8 @@ const SETTINGS_KEY = "harbour-run-settings-v1";
 const SELL_REFUND_RATE = 0.6;
 const REPAIR_RESERVE_RATIO = 0.55;
 const GAMEPLAY_PRESETS = ["calm", "classic", "chaos"];
-// Every gameplay key can be changed in Settings > key bindings. The list is in grid order (7 rows, 4 columns).
+// Every gameplay key can be changed in Settings > key bindings. The list is in grid order (6 rows, 5 columns).
+// The grid fits up to 30 keys (6 rows x 5 columns, see drawSettingsScreen).
 const DEFAULT_KEYBINDS = {
   p1Forward: "KeyW",
   p1Backward: "KeyS",
@@ -859,6 +860,7 @@ const DEFAULT_KEYBINDS = {
   p1SlideLeft: "KeyQ",
   p1SlideRight: "KeyE",
   p1Bridge: "KeyB",
+  p1Binoculars: "KeyZ",
   cameraView: "KeyC",
   p2Forward: "ArrowUp",
   p2Backward: "ArrowDown",
@@ -873,6 +875,7 @@ const DEFAULT_KEYBINDS = {
   p2SlideLeft: "BracketLeft",
   p2SlideRight: "BracketRight",
   p2Bridge: "Backslash",
+  p2Binoculars: "KeyP",
   nightMode: "KeyN"
 };
 const KEYBIND_LABELS = {
@@ -889,6 +892,7 @@ const KEYBIND_LABELS = {
   p1SlideLeft: "P1 Slide left",
   p1SlideRight: "P1 Slide right",
   p1Bridge: "P1 Bridge camera",
+  p1Binoculars: "P1 Binoculars",
   cameraView: "Camera view",
   p2Forward: "P2 Forward",
   p2Backward: "P2 Backward",
@@ -903,6 +907,7 @@ const KEYBIND_LABELS = {
   p2SlideLeft: "P2 Slide left",
   p2SlideRight: "P2 Slide right",
   p2Bridge: "P2 Bridge camera",
+  p2Binoculars: "P2 Binoculars",
   nightMode: "Day / night"
 };
 const PREMIUM_PACKS = {
@@ -2071,6 +2076,7 @@ const SHOP_ITEMS = [
   { id: "turboProp", name: "Turbo Propeller", cost: 160, desc: "Higher top speed and acceleration." },
   { id: "fireFighting", name: "Fire Fighting Equipment", cost: 180, desc: "Put out a ship fire from volcano rocks at once (P1: F, P2: .)." },
   { id: "acousticDeterrent", name: "Acoustic Deterrent", cost: 150, desc: "Blasts a painful high-pitched tone at nearby pirates (P1: G, P2: ;). Each pirate decides: break off or press ahead." },
+  { id: "binoculars", name: "Binoculars", cost: 110, desc: "Look far off: the mouse wheel zooms in (P1: Z, P2: P). Press again for night vision (infra-red), again to lower them." },
   { id: "chartPlotter", name: "Chart Plotter", cost: 190, desc: "Crew equipment: your Navigating Officer keeps your track, and marks the way in once Harbour B is sighted." },
   { id: "radar", name: "Surface Radar", cost: 210, desc: "Crew equipment: your Lookout sees further and marks sea monsters and submarines on the map." },
   { id: "weatherStation", name: "Weather Station", cost: 160, desc: "Crew equipment: your Navigating Officer forecasts storms, whirlpools and the tsunami heading." },
@@ -2104,10 +2110,20 @@ function createDefaultSettings() {
     cameraView: "overview",
     graphicsMode: "auto",
     soundLevel: 2,
+    voiceCalls: "all", // which calls are spoken: see VOICE_CALL_MODES
     nightMode: false,
-    currency: "auto" // "auto" = the player's own currency (captain.js)
+    currency: "auto", // "auto" = the player's own currency (captain.js)
+    town: "auto",
+    scenery: "auto"
   };
 }
+
+// The harbour towns: "auto" shows the Knights' walled harbour with the carrack,
+// "modern" keeps the present-day harbours.
+const TOWN_MODES = ["auto", "modern"];
+// The scenery (season or event) that dresses the harbour towns: "auto" follows
+// the calendar, Christmas from 1 December to 6 January.
+const SCENERY_MODES = ["auto", "normal", "christmas"];
 
 const game = {
   player1: null,
@@ -2117,6 +2133,7 @@ const game = {
   aiDirector: null,
   pirateRaiders: [],
   seaCreatures: [],
+  merchants: [],
   missiles: [],
   nextRaiderSpawnAt: 8,
   nextCreatureSpawnAt: 7,
@@ -2226,9 +2243,12 @@ function loadSettings() {
     const cameraView = CAMERA_VIEWS.includes(parsed.cameraView) ? parsed.cameraView : defaults.cameraView;
     const graphicsMode = GRAPHICS_MODES.includes(parsed.graphicsMode) ? parsed.graphicsMode : defaults.graphicsMode;
     const soundLevel = [0, 1, 2, 3].includes(parsed.soundLevel) ? parsed.soundLevel : defaults.soundLevel;
+    const voiceCalls = VOICE_CALL_MODES.includes(parsed.voiceCalls) ? parsed.voiceCalls : defaults.voiceCalls;
     const nightMode = parsed.nightMode === true;
     const currency = HarbourCaptain.isCurrencyChoice(parsed.currency) ? parsed.currency : defaults.currency;
-    return { keybinds, gameplayPreset, windScale, hazardScale, cameraView, graphicsMode, soundLevel, nightMode, currency };
+    const town = TOWN_MODES.includes(parsed.town) ? parsed.town : defaults.town;
+    const scenery = SCENERY_MODES.includes(parsed.scenery) ? parsed.scenery : defaults.scenery;
+    return { keybinds, gameplayPreset, windScale, hazardScale, cameraView, graphicsMode, soundLevel, voiceCalls, nightMode, currency, town, scenery };
   } catch {
     return createDefaultSettings();
   }
@@ -2453,6 +2473,7 @@ function leaveRound() {
   game.galley = null;
   hazards.length = 0;
   dynamicDangers.length = 0;
+  game.merchants = [];
   game.pirateRaiders = [];
   game.seaCreatures = [];
   game.underwaterEnemies = [];
@@ -2492,10 +2513,45 @@ function updateHarbourScene() {
   game.harbourShip = ship;
 }
 
-// The Hospitaller carrack takes both harbours back to the 16th century.
+// The Knights' age (the Hospitaller carrack's): only her own setup, the
+// limestone coast on the chart and the age change, follows the carrack.
 function oldEra() {
   const ships = game.harbourShip ? [game.harbourShip] : humanShips();
   return ships.some((s) => s.category === "Carrack");
+}
+
+// The Knights' walled harbour shows only while a Knights vessel (the carrack)
+// is on display; "modern" keeps the present-day harbours.
+function walledTown() {
+  return game.settings.town !== "modern" && oldEra();
+}
+
+// Christmas season: 1 December to 6 January, unless the player picks a scenery.
+function christmasOn() {
+  if (game.settings.scenery === "christmas") return true;
+  if (game.settings.scenery === "normal") return false;
+  const d = new Date();
+  return (d.getMonth() === 11 && d.getDate() >= 1) || (d.getMonth() === 0 && d.getDate() <= 6);
+}
+
+function townLabel() {
+  return { auto: "Auto (Knights with the carrack)", modern: "Modern" }[game.settings.town];
+}
+
+function sceneryLabel() {
+  return { auto: `Auto (${christmasOn() ? "Christmas" : "Normal"} now)`, normal: "Normal", christmas: "Christmas" }[game.settings.scenery];
+}
+
+function cycleTown() {
+  game.settings.town = TOWN_MODES[(TOWN_MODES.indexOf(game.settings.town) + 1) % TOWN_MODES.length];
+  saveSettings();
+  setUiMessage(`Town: ${townLabel()}`);
+}
+
+function cycleScenery() {
+  game.settings.scenery = SCENERY_MODES[(SCENERY_MODES.indexOf(game.settings.scenery) + 1) % SCENERY_MODES.length];
+  saveSettings();
+  setUiMessage(`Scenery: ${sceneryLabel()}`);
 }
 
 // The 3D harbours are changing age behind their "please wait" screen
@@ -2692,6 +2748,11 @@ function directionFrom(ship, x, y) {
 const VOICE_DUCK = 0.4;
 const lookoutCalls = new Set(); // spoken or waiting to be spoken
 
+// Which calls are spoken: every call, only urgent ones (danger, fire, a
+// tsunami...), or none. Routine calls still show on screen in every mode.
+const VOICE_CALL_MODES = ["all", "urgent", "off"];
+const VOICE_CALL_NAMES = { all: "All calls", urgent: "Urgent only", off: "Off" };
+
 // Play has stopped (level finished, game over, back to the menu): a call
 // being spoken finishes its sentence, but nothing new starts. A call still
 // waiting in the queue is dropped as it comes up; the danger markers go.
@@ -2707,14 +2768,24 @@ function duckForVoice(on) {
   sfx.out.gain.setTargetAtTime(level, game.audioContext.currentTime, on ? 0.08 : 0.4);
 }
 
-function voiceOn() {
-  return !!window.speechSynthesis && soundLevel().volume > 0;
+// Whether a call of this urgency is spoken, given the voice setting and sound.
+function voiceFor(urgent) {
+  if (!window.speechSynthesis || soundLevel().volume === 0) return false;
+  const mode = game.settings.voiceCalls;
+  return mode === "all" || (mode === "urgent" && urgent);
 }
 
-// Speaks a call from the lookout or the crew, unless there is no voice or one
-// call is already waiting (calls stay current that way).
-function speakCall(text) {
-  if (!voiceOn() || window.speechSynthesis.pending) return;
+function cycleVoiceCalls() {
+  const idx = VOICE_CALL_MODES.indexOf(game.settings.voiceCalls);
+  game.settings.voiceCalls = VOICE_CALL_MODES[(idx + 1) % VOICE_CALL_MODES.length];
+  saveSettings();
+  setUiMessage(`Voice calls: ${VOICE_CALL_NAMES[game.settings.voiceCalls]}`);
+}
+
+// Speaks a call from the lookout or the crew, unless its urgency is not spoken
+// in the current setting, or one call is already waiting (calls stay current).
+function speakCall(text, urgent) {
+  if (!voiceFor(urgent) || window.speechSynthesis.pending) return;
   const line = new SpeechSynthesisUtterance(text);
   // Speech can't go above full volume, so it gets full volume from Medium
   // up, and the game's own sounds dip while the voice speaks.
@@ -2735,7 +2806,8 @@ function speakCall(text) {
 }
 
 function updateLookout() {
-  const voice = voiceOn();
+  // Lookout warnings are always urgent.
+  const voice = voiceFor(true);
   const ships = humanShips().filter((s) => !s.capsized);
   for (const ship of ships) {
     // A signed-on lookout also reports on screen, so works with sound off.
@@ -2757,7 +2829,7 @@ function updateLookout() {
       }
       playAlertTone(980, 0.14, 0.04, "square");
       window.setTimeout(() => playAlertTone(980, 0.14, 0.04, "square"), 180);
-      speakCall(`${who}, ${call}`);
+      speakCall(`${who}, ${call}`, true);
     }
     // A danger that is gone (sunk, despawned, dormant) can be called again later.
     const present = new Set(nearbyDangers(ship).map((d) => d.obj));
@@ -3355,6 +3427,7 @@ function buildHazards() {
     };
     dynamicDangers.push(dz);
   }
+  spawnMerchants();
 }
 
 // Banks each human ship's in-progress score into their profile without
@@ -3701,6 +3774,8 @@ function toggleAnchor(slot) {
   }
 }
 
+const ENGINE_LAG_PER_MASS = 0.5; // s for the engines to reach full push, per unit of hull mass (BUMP_BODY)
+
 function applyMovement(ship, input, dt) {
   if (!ship || ship.capsized) return;
   // what each side thruster is pushing: 1 full to starboard, -1 full to port
@@ -3710,6 +3785,7 @@ function applyMovement(ship, input, dt) {
     // Held by the anchor, or by the lines still being cast off: no drift,
     // engine and rudder idle; a hard bump still shoves the hull a little.
     ship.throttle = 0;
+    ship.thrust = 0;
     ship.speed = 0;
     applyKnockback(ship, dt);
     if ((input.forward || input.backward) && game.elapsed - (ship.anchorHintAt || -9) > 3) {
@@ -3755,7 +3831,13 @@ function applyMovement(ship, input, dt) {
   const drive = 1 + 0.1 * crewSkill(ship, "engineer") + 0.1 * crewSkill(ship, "sails") * following;
   // The carrack has no engine: what the sails make of the wind is all her drive.
   const sails = ship.category === "Carrack" ? carrackWind(ship).power : 1;
-  ship.speed += throttle * sails * ship.accel * drive * dt;
+  // The engines gather their push over a while, set by the hull's weight (a
+  // carrier's takes about 1.6 s, a sailing boat's 0.4 s): thrust builds up and
+  // dies away smoothly, so a big ship gathers way without a jolt.
+  const engineLag = ENGINE_LAG_PER_MASS * (BUMP_BODY[ship.category] || BUMP_BODY.ship).mass;
+  const thrust = ship.thrust || 0;
+  ship.thrust = thrust + (throttle - thrust) * (1 - Math.exp(-dt / engineLag));
+  ship.speed += ship.thrust * sails * ship.accel * drive * dt;
   // Water drag; a foil-borne hydrofoil skims above most of it.
   ship.speed *= keepPer60(0.986 + 0.007 * (ship.foilLift || 0), dt);
   ship.speed = clamp(ship.speed, -ship.maxSpeed * 0.35, ship.maxSpeed);
@@ -5168,13 +5250,18 @@ function simulatePirateRoute(ship, s1, s2, throttle, goal, prey, options) {
   const windK = (1 - (ship.windResistance || 0)) * MPC_STEP;
   const windX = game.wind.x * windK;
   const windY = game.wind.y * windK;
+  // Same engine lag as applyMovement: thrust builds up from where it is now.
+  let thrust = ship.thrust || 0;
+  const engineLag = ENGINE_LAG_PER_MASS * (BUMP_BODY[ship.category] || BUMP_BODY.ship).mass;
+  const thrustK = 1 - Math.exp(-MPC_STEP / engineLag);
   let cost = 0;
 
   for (let k = 1; k <= MPC_STEPS; k += 1) {
     const yaw = helmStep(h, ship, k <= MPC_SWITCH_AT ? s1 : s2, throttle, speed, MPC_STEP);
     angle += yaw * MPC_STEP;
     speed *= turnSpeedKeep(ship, yaw, MPC_STEP);
-    speed += throttle * accel * MPC_STEP;
+    thrust += (throttle - thrust) * thrustK;
+    speed += thrust * accel * MPC_STEP;
     speed *= MPC_DRAG_PER_STEP;
     speed = clamp(speed, -ship.maxSpeed * 0.35, ship.maxSpeed);
     const rawX = x + Math.cos(angle) * speed * MPC_STEP + windX;
@@ -6004,6 +6091,186 @@ function updateSeaCreatures(dt) {
 }
 
 // ---------------------------------------------------------------------------
+// Merchant ships: working vessels in every map. A passenger ferry or a cargo
+// ship runs between the two harbours: it sails to the other harbour's
+// approach, lies to there while loading, then sails back. They are real ships
+// (the same models and handling as the rest), but they never attack or get
+// attacked. They keep clear of the map edges, land, hazards, enemies and the
+// player's ships, and a player's ship that bumps one takes a hull scrape.
+// ---------------------------------------------------------------------------
+
+const MERCHANT_LOAD_TIME = 15; // seconds lying at the approach while loading
+const MERCHANT_APPROACH = 520; // the approach sits this far in from each harbour corner
+const MERCHANT_EDGE = 260; // steers away from the map edges inside this
+const MERCHANT_SHORE = 90; // keeps this far off land, harbours and hazards
+const MERCHANT_SHY = 300; // steers away from enemies and player ships inside this
+const MERCHANT_SCRAPE = 26; // hull damage per second to a player's ship in contact
+const MERCHANT_KINDS = {
+  ferry: { category: "Cruise", color: "#c8102e", maxSpeed: 150, turnRate: 0.9 }, // passengers
+  cargo: { category: "Cargo", color: "#2b5f8f", maxSpeed: 115, turnRate: 0.6 } // freight
+};
+
+// A point on open water for a merchant: inside the map, clear of land,
+// harbours and hazards. Null if none is found.
+function merchantSpot() {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const p = {
+      x: MERCHANT_EDGE + Math.random() * (WORLD_W - 2 * MERCHANT_EDGE),
+      y: MERCHANT_EDGE + Math.random() * (WORLD_H - 2 * MERCHANT_EDGE)
+    };
+    const clear =
+      landClearance(p.x, p.y) > MERCHANT_SHORE &&
+      terrainDepth(p.x, p.y) > MERCHANT_SHORE &&
+      [HarbourA, HarbourB].every((h) => dist(p, h) > h.clear) &&
+      hazards.every((hz) => dist(p, hz) > hz.danger + MERCHANT_SHORE);
+    if (clear) return p;
+  }
+  return null;
+}
+
+// Where a merchant lies off a harbour: the nearest water to its corner that is
+// clear of land (a mission's land can come close to a corner).
+function findMerchantApproach(h) {
+  let best = null;
+  for (let a = MERCHANT_APPROACH; a <= 1400; a += 60) {
+    for (let b = MERCHANT_APPROACH; b <= 1400; b += 60) {
+      const p = harbourPoint(h, a, b);
+      if (terrainDepth(p.x, p.y) <= MERCHANT_SHORE || landClearance(p.x, p.y) <= MERCHANT_SHORE) continue;
+      const d = Math.hypot(a, b);
+      if (!best || d < best.d) best = { x: p.x, y: p.y, d };
+    }
+  }
+  return best ? { x: best.x, y: best.y } : harbourPoint(h, MERCHANT_APPROACH, MERCHANT_APPROACH);
+}
+
+function merchantApproach(h) {
+  return h === HarbourA ? game.approaches.a : game.approaches.b;
+}
+
+// Fills the sea with merchant ships for this voyage, up to the map's vesselCap
+// (missions.js; Free Play has its own). Ferries and cargo ships alternate; each
+// starts out heading for one harbour.
+function spawnMerchants() {
+  game.merchants = [];
+  game.approaches = { a: findMerchantApproach(HarbourA), b: findMerchantApproach(HarbourB) };
+  for (let i = 0; i < voyageThreats().vesselCap; i += 1) {
+    const start = merchantSpot();
+    if (!start) break;
+    const kind = i % 2 === 0 ? "ferry" : "cargo";
+    const spec = MERCHANT_KINDS[kind];
+    const ship = newShip("merchant", start.x, start.y, 0);
+    Object.assign(ship, {
+      category: spec.category,
+      displayColor: spec.color,
+      maxSpeed: spec.maxSpeed,
+      turnRate: spec.turnRate,
+      accel: 70,
+      aiControlled: true,
+      merchantKind: kind,
+      goalHarbour: Math.random() < 0.5 ? HarbourA : HarbourB,
+      lying: false,
+      lyingUntil: 0
+    });
+    const goal = merchantApproach(ship.goalHarbour);
+    ship.angle = Math.atan2(goal.y - ship.y, goal.x - ship.x);
+    game.merchants.push(ship);
+  }
+}
+
+// Everything a merchant steers clear of: enemies and the player's ships.
+function merchantShyOf() {
+  const all = [game.ai, ...game.pirateRaiders, ...game.seaCreatures, ...game.underwaterEnemies, ...humanShips()];
+  return all.filter((s) => s && !s.capsized && (s.hp === undefined || s.hp > 0));
+}
+
+// Steering away from edges, land, hazards, harbours and whatever is in `shy`.
+// Each push is a unit-length vector at most, growing as the thing gets closer.
+function merchantShove(v, shy) {
+  let sx = 0;
+  let sy = 0;
+  const push = (ox, oy, reach, weight) => {
+    const dx = v.x - ox;
+    const dy = v.y - oy;
+    const d = Math.hypot(dx, dy) || 0.001;
+    if (d >= reach) return;
+    const k = (weight * (reach - d)) / (reach * d);
+    sx += dx * k;
+    sy += dy * k;
+  };
+  for (const s of shy) push(s.x, s.y, MERCHANT_SHY, 1.6);
+  for (const hz of hazards) push(hz.x, hz.y, hz.danger + MERCHANT_SHORE, 1);
+  for (const h of [HarbourA, HarbourB]) push(h.x, h.y, h.clear, 1);
+  if (v.x < MERCHANT_EDGE) sx += ((MERCHANT_EDGE - v.x) / MERCHANT_EDGE) * 2;
+  if (v.x > WORLD_W - MERCHANT_EDGE) sx -= ((v.x - (WORLD_W - MERCHANT_EDGE)) / MERCHANT_EDGE) * 2;
+  if (v.y < MERCHANT_EDGE) sy += ((MERCHANT_EDGE - v.y) / MERCHANT_EDGE) * 2;
+  if (v.y > WORLD_H - MERCHANT_EDGE) sy -= ((v.y - (WORLD_H - MERCHANT_EDGE)) / MERCHANT_EDGE) * 2;
+  return { x: sx, y: sy };
+}
+
+// Each merchant sails its leg on the same helm as the other ships: the planned
+// route to its goal (planPirateRoute goes round hazards), bent away from
+// anything to avoid. At the approach it lies to while loading, then turns for
+// the other harbour.
+function updateMerchants(dt) {
+  if (gameState !== "playing") return;
+  const shy = merchantShyOf();
+  for (const v of game.merchants) {
+    const approach = merchantApproach(v.goalHarbour);
+    if (v.lying) {
+      if (game.elapsed >= v.lyingUntil) {
+        v.lying = false;
+        v.goalHarbour = v.goalHarbour === HarbourA ? HarbourB : HarbourA;
+      }
+      // Lying to: the wind and sea set her down, so she gently works back onto her station.
+      const hx = approach.x - v.x;
+      const hy = approach.y - v.y;
+      const hErr = normalizeAngle(Math.atan2(hy, hx) - v.angle);
+      applyMovement(v, {
+        forward: Math.hypot(hx, hy) > 40 && Math.abs(hErr) < 1.2,
+        left: hErr < -0.04,
+        right: hErr > 0.04,
+        throttleScale: 0.3
+      }, dt);
+    } else if (dist(v, approach) < 140) {
+      v.lying = true;
+      v.lyingUntil = game.elapsed + MERCHANT_LOAD_TIME;
+      applyMovement(v, {}, dt);
+    } else {
+      const steer = pirateSteerPoint(v, approach);
+      const gx = steer.x - v.x;
+      const gy = steer.y - v.y;
+      const gl = Math.hypot(gx, gy) || 1;
+      const shove = merchantShove(v, shy);
+      const desired = Math.atan2(gy / gl + shove.y, gx / gl + shove.x);
+      const err = normalizeAngle(desired - v.angle);
+      applyMovement(v, {
+        forward: true,
+        left: err < -0.04,
+        right: err > 0.04,
+        throttleScale: clamp(1 - Math.abs(err) / 1.6, 0.25, 1)
+      }, dt);
+    }
+    v.x = clamp(v.x, 10, WORLD_W - 10);
+    v.y = clamp(v.y, 10, WORLD_H - 10);
+    blockEntityFromHazards(v);
+  }
+}
+
+// Merchants bump like any other ship and are pushed apart. Only a player's
+// ship takes damage from a bump, as it does from any other ship's hull.
+function updateMerchantBumps(dt) {
+  for (const v of game.merchants) {
+    for (const ship of allCombatShips()) {
+      const hit = bounceApart(ship, v);
+      if (hit < 0) continue;
+      bumpSound(ship, v, hit);
+      if (ship.isHuman && !safeInHarbour(ship)) damageShip(ship, MERCHANT_SCRAPE * dt, "hull scrape with a merchant ship");
+    }
+    for (const body of [...game.seaCreatures, ...game.underwaterEnemies]) bounceApart(body, v);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Carrier jets. Sailing the aircraft carrier at sea, one jet at a time flies
 // out on its own whenever a pirate ship comes within JET.patrolRange: it
 // taxis from its parking spot to the bow catapult, runs its engine up and is
@@ -6722,6 +6989,53 @@ function extinguishFireForSlot(slot) {
   setUiMessage(`${ship.playerName}: fire is out!`);
 }
 
+// Binoculars (a Dockyard item). Each captain's key cycles them: up, night vision
+// (infra-red), down. While they are up the mouse wheel (or a pinch) sets the magnification.
+// render3d.js narrows the view to it and keeps Harbour B out of the glass until a
+// captain has sighted it (HARBOUR_SIGHT): the glass never gives a hidden place away.
+const BINOCULAR_ZOOM = { start: 8, min: 2, max: 30 };
+const BINOCULAR_STAGES = ["Binoculars lowered", "Binoculars up", "Night vision (infra-red) on"];
+const BINOCULAR_NEXT = ["Binoculars", "Night vision", "Lower binoculars"]; // what the next press does, by stage
+
+// The captain's glass while it is up in play, or null.
+function binocularGlass(slot) {
+  const ship = slot === "p2" ? game.player2 : game.player1;
+  if (gameState !== "playing" || !ship || ship.capsized || !ship.binoculars || !ship.binoculars.stage) return null;
+  return ship.binoculars;
+}
+
+// A mission's falls are kept out of the glass until a captain is near, as Harbour B is.
+function fallsSighted() {
+  const f = game.mission && game.mission.falls;
+  return !f || humanShips().some((ship) => dist(ship, f) < HARBOUR_SIGHT);
+}
+
+function toggleBinocularsForSlot(slot) {
+  const ship = slot === "p2" ? game.player2 : game.player1;
+  if (!ship || ship.capsized) return;
+  if (!ship.owned || !ship.owned.binoculars) {
+    setUiMessage("No binoculars on board. Buy them in the Dockyard.");
+    playUiError();
+    return;
+  }
+  ship.binoculars = ship.binoculars || { stage: 0, zoom: BINOCULAR_ZOOM.start };
+  ship.binoculars.stage = (ship.binoculars.stage + 1) % BINOCULAR_STAGES.length;
+  setUiMessage(`${ship.playerName}: ${BINOCULAR_STAGES[ship.binoculars.stage]}`);
+  playUiClick();
+}
+
+// Returns false when no glass is up, so the normal view zoom takes the wheel.
+function zoomBinoculars(factor) {
+  let zoomed = false;
+  for (const slot of ["p1", "p2"]) {
+    const glass = binocularGlass(slot);
+    if (!glass) continue;
+    glass.zoom = clamp(glass.zoom / factor, BINOCULAR_ZOOM.min, BINOCULAR_ZOOM.max); // wheel up (factor < 1) magnifies
+    zoomed = true;
+  }
+  return zoomed;
+}
+
 // Acoustic deterrent (a long-range hailing device): blasts a painful
 // high-pitched tone at pirates nearby. The game doesn't play the tone, it
 // shows it on screen. Every pirate in range makes its own call: break off for
@@ -7020,6 +7334,8 @@ function handleGameLogic(dt) {
   updateGalley(dt);
   updateSeaCreatures(dt);
   updateUnderwaterEnemies(dt);
+  updateMerchants(dt);
+  updateMerchantBumps(dt);
   keepEnemiesOutOfHarbours();
   updateMissiles(dt);
   updateCarrierJets(dt);
@@ -7496,7 +7812,7 @@ function drawWaterSpout(sp) {
     const grow = 1 - sp.timer / WATER_SPOUT_FORM_TIME;
     ctx.fillStyle = `rgba(90, 100, 112, ${0.15 + 0.3 * grow})`;
     ctx.beginPath();
-    ctx.arc(sp.x, sp.y, r * (0.6 + 0.9 * grow), 0, Math.PI * 2);
+    ctx.arc(sp.x, sp.y, r * Math.max(0, 0.6 + 0.9 * grow), 0, Math.PI * 2);
     ctx.fill();
     return;
   }
@@ -7507,7 +7823,7 @@ function drawWaterSpout(sp) {
     ctx.strokeStyle = `rgba(255, 205, 90, ${0.35 + 0.35 * pulse})`;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(sp.x, sp.y, r * (0.35 + 0.5 * progress), 0, Math.PI * 2);
+    ctx.arc(sp.x, sp.y, r * Math.max(0, 0.35 + 0.5 * progress), 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.fillStyle = "rgba(196, 228, 255, 0.25)";
@@ -7890,6 +8206,18 @@ function drawSeaCreatures() {
     ctx.arc(4, -2, 3, 0, Math.PI * 2);
     ctx.fillStyle = "#f8e7ff";
     ctx.fill();
+    ctx.restore();
+  }
+}
+
+// Merchant ships are drawn like the others but carry no name or HP bar: they
+// are not targets. In the 3D view their models are drawn by the ship pass.
+function drawMerchants() {
+  if (view3d.active) return;
+  for (const v of game.merchants) {
+    ctx.save();
+    applyWorldTransform2d();
+    drawShipBody(v);
     ctx.restore();
   }
 }
@@ -8354,7 +8682,7 @@ function drawMapButtons() {
   ctx.textBaseline = "middle";
   ctx.font = "bold 42px Segoe UI";
   ctx.lineWidth = 1.5;
-  [["−", -1], ["+", 1]].forEach(([label, by], i) => {
+  [["âˆ’", -1], ["+", 1]].forEach(([label, by], i) => {
     const bx = x + i * (w + gap);
     const usable = by < 0 ? mapStep > 0 : mapStep < MAP_LARGEST_STEP;
     ctx.fillStyle = usable ? "rgba(10, 48, 70, 0.85)" : "rgba(40, 50, 58, 0.6)";
@@ -8600,6 +8928,23 @@ function drawHud() {
         ctx.fillText("No fire kit (Dockyard)", x + 100, fy + 25, 164);
       }
     }
+
+    // Binoculars: a button above the panel (beside the fire bar when on fire). Lit while they are up.
+    if (ship.owned && ship.owned.binoculars && !ship.capsized) {
+      const bx = ship.fire ? x + 276 : x;
+      const by = y - 44;
+      const glass = binocularGlass(slot);
+      const up = !!glass;
+      ctx.fillStyle = up ? "rgba(214, 236, 255, 0.95)" : "rgba(30, 110, 170, 0.95)";
+      ctx.fillRect(bx, by, 200, 34);
+      ctx.strokeStyle = "rgba(200, 235, 255, 0.7)";
+      ctx.strokeRect(bx, by, 200, 34);
+      ctx.fillStyle = up ? "#0c2a40" : "#f4fbff";
+      ctx.font = "bold 16px Segoe UI";
+      const next = BINOCULAR_NEXT[glass ? glass.stage : 0];
+      ctx.fillText(`${next}${TOUCH_UI ? "" : ` (${keyName(game.settings.keybinds[slot + "Binoculars"])})`}`, bx + 10, by + 23, 184);
+      registerUiRect(bx, by, 200, 34, () => toggleBinocularsForSlot(slot));
+    }
   };
 
   drawRepairWidget(game.player1, "p1", 8, HEIGHT - 80, "rgba(151, 214, 255, 0.5)");
@@ -8729,6 +9074,50 @@ function bridgeGauges(ship) {
 function soloViewShip() {
   const p2 = mode === "local" ? game.player2 : null;
   return p2 && game.player1 && game.player1.capsized && !p2.capsized ? p2 : game.player1;
+}
+
+// Bridge wipers: they switch on by themselves when a storm's rain is heavy over
+// your ship on the bridge view, and sweep the window until it eases off.
+const WIPER_HEAVY_RAIN = 0.6; // storm rain (0..1) at which the wipers switch on
+const WIPER_SWEEP_SECONDS = 1.4; // one full swing there and back
+
+function shipRainIntensity(ship) {
+  let rain = 0;
+  for (const dz of dynamicDangers) {
+    if (dz.kind === "storm" && dist(ship, dz) <= dz.r) rain = Math.max(rain, dz.rain);
+  }
+  return rain;
+}
+
+function drawBridgeWipers() {
+  if (!view3d.active || game.settings.cameraView !== "bridge" || gameState !== "playing") return;
+  const split = view3d.split;
+  const ships = split ? [game.player1, game.player2] : [soloViewShip()];
+  ships.forEach((ship, i) => {
+    if (!ship || ship.capsized || shipRainIntensity(ship) < WIPER_HEAVY_RAIN) return;
+    const px = split ? (i === 0 ? WIDTH / 4 : (WIDTH * 3) / 4) : WIDTH / 2;
+    const py = HEIGHT - 16;
+    const length = Math.min(WIDTH, HEIGHT) * 0.5;
+    const swing = (1 - Math.cos((performance.now() / 1000 / WIPER_SWEEP_SECONDS) * Math.PI * 2)) / 2;
+    const angle = -0.9 + swing * 1.8; // radians from straight up: left to right and back
+    const tipX = px + Math.sin(angle) * length;
+    const tipY = py - Math.cos(angle) * length;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(20, 22, 26, 0.9)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(8, 9, 11, 0.95)"; // the rubber blade along the arm's top end
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(px + Math.sin(angle) * length * 0.35, py - Math.cos(angle) * length * 0.35);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.restore();
+  });
 }
 
 function drawBridgeInstruments() {
@@ -9460,8 +9849,8 @@ function drawSettingsScreen() {
   ctx.textAlign = "left";
 
   // Touch screens have no keys to rebind: the settings get the whole screen.
-  const rowH = TOUCH_UI ? 96 : 44;
-  const step = rowH + (TOUCH_UI ? 18 : 10);
+  const rowH = TOUCH_UI ? 80 : 40;
+  const step = rowH + (TOUCH_UI ? 12 : 6);
   const key = (text) => (TOUCH_UI ? "" : ` (${text})`);
   const camera = view3d.active ? `${CAMERA_VIEW_NAMES[game.settings.cameraView]}${key(keyName(game.settings.keybinds.cameraView))}` : "3D graphics only";
   const buttons = [
@@ -9470,10 +9859,14 @@ function drawSettingsScreen() {
     [`Graphics: ${graphicsModeLabel()}${key("G")}`, cycleGraphicsMode],
     [`Time: ${game.settings.nightMode ? "Night" : "Day"}${key(keyName(game.settings.keybinds.nightMode))}`, toggleNightMode],
     [`Sound: ${soundLevel().name}${key("V")}`, cycleSoundLevel],
+    [`Voice calls: ${VOICE_CALL_NAMES[game.settings.voiceCalls]}`, cycleVoiceCalls],
     [`Currency: ${HarbourCaptain.currencyLabel(game.settings.currency)}`, cycleCurrency],
+    [`Town: ${townLabel()}`, cycleTown],
+    [`Scenery: ${sceneryLabel()}`, cycleScenery],
     ["Captain's Ledger", () => { gameState = "captain"; }],
     [`Back${key("Esc")}`, () => { game.keyRebindAction = null; gameState = "menu"; }]
   ];
+  const rows = Math.ceil(buttons.length / 2);
   buttons.forEach(([label, action], i) => {
     const x = panelX + 24 + (i % 2) * (panelW / 2 - 12);
     const y = panelY + (TOUCH_UI ? 90 : 62) + Math.floor(i / 2) * step;
@@ -9482,7 +9875,7 @@ function drawSettingsScreen() {
 
   ctx.font = "15px Segoe UI";
   ctx.fillStyle = "#8fb4c8";
-  const cardY = panelY + (TOUCH_UI ? 90 + 4 * step + 8 : 62 + 4 * step + 12);
+  const cardY = panelY + (TOUCH_UI ? 90 + rows * step + 8 : 62 + rows * step + 12);
   if (view3d.available) {
     const note = view3d.advancedCapable ? " (Advanced available)" : TOUCH_UI ? "" : ". Advanced needs a dedicated card (Windows Settings > Display > Graphics > High performance)";
     ctx.fillText(`Graphics card in use: ${view3d.gpu}${note}`, panelX + 24, cardY, panelW - 48);
@@ -9490,13 +9883,13 @@ function drawSettingsScreen() {
 
   if (!TOUCH_UI) {
     const keyEntries = Object.entries(KEYBIND_LABELS);
-    const colW = Math.floor((panelW - 40) / 4);
+    const colW = Math.floor((panelW - 40) / 5);
     for (let i = 0; i < keyEntries.length; i += 1) {
       const [action, label] = keyEntries[i];
-      const col = Math.floor(i / 7);
-      const row = i % 7;
+      const col = Math.floor(i / 6);
+      const row = i % 6;
       const x = panelX + 24 + col * colW;
-      const y = cardY + 12 + row * 49;
+      const y = cardY + 12 + row * 47;
       const isWaiting = game.keyRebindAction === action;
 
       ctx.fillStyle = "rgba(10, 38, 55, 0.9)";
@@ -9528,6 +9921,8 @@ function drawSettingsScreen() {
 // the scene (render3d.js renderStory); the title card is drawn
 // here on the 2D layer. Any tap or Space skips the scene; Esc or Back leaves.
 function openStory() {
+  ensureAudio();
+  loadStoryVoices(HarbourStory.CHAPTER_ONE_OPENING.flatMap((scene) => scene.lines.map((line) => line.file)));
   game.story = HarbourStory.createStory();
   game.storyClock = performance.now();
   gameState = "story";
@@ -9535,22 +9930,14 @@ function openStory() {
 }
 
 function leaveStory() {
+  stopStoryVoices();
   game.story = null;
   if (view3d.endStory) view3d.endStory();
   gameState = "menu";
 }
 
-function playStoryVoice(file) {
-  try {
-    const clip = new Audio(`assets/audio/story/${file}.ogg`);
-    clip.volume = clamp(soundLevel().volume, 0, 1);
-    clip.play().catch(() => {}); // a blocked or missing clip never stops the scene
-  } catch (e) {
-    // no audio in this browser: the scene plays on without it
-  }
-}
-
 function skipStoryScene() {
+  stopStoryVoices();
   if (game.story) game.story.skip();
 }
 
@@ -9567,7 +9954,8 @@ function drawStory() {
   game.storyClock = now;
   const st = story.update(dt);
   // each spoken line plays once, at its moment, at the sound level the player chose
-  for (const voice of st.voices) playStoryVoice(voice.file);
+  for (const voice of st.voices) playStoryVoice(voice.file, voice.who);
+  for (const cue of st.cues) if (cue === "horn") playShipHorn();
   if (story.done) {
     leaveStory();
     return;
@@ -10688,6 +11076,7 @@ function render() {
     drawWhirlpool();
     drawTsunami();
     drawSeaCreatures();
+    drawMerchants();
     drawUnderwaterEnemies();
     drawMissiles();
     if (mode === "single") drawBoardingPlank();
@@ -10704,7 +11093,7 @@ function render() {
       drawShipBody(game.harbourShip);
       ctx.restore();
     }
-  } else if (!underwater) {
+  } else if (!underwater && gameState !== "story") {
     drawHarbours();
     drawShip(game.player1, game.player1 ? game.player1.playerName : "P1");
     if (mode === "local") drawShip(game.player2, game.player2 ? `${game.player2.playerName}` : "P2");
@@ -10732,6 +11121,7 @@ function render() {
     drawHud();
     drawMissionPanel();
     drawBridgeInstruments();
+    drawBridgeWipers();
     drawSplitDivider();
     drawMiniMap();
     drawFirePrompts();
@@ -11327,6 +11717,8 @@ function handleKeyDown(e) {
     if (is("p2Fire") && mode === "local") extinguishFireForSlot("p2");
     if (is("p1Deterrent")) soundDeterrentForSlot("p1");
     if (is("p2Deterrent") && mode === "local") soundDeterrentForSlot("p2");
+    if (is("p1Binoculars") && !e.repeat) toggleBinocularsForSlot("p1");
+    if (is("p2Binoculars") && !e.repeat && mode === "local") toggleBinocularsForSlot("p2");
 
     if (e.code === game.settings.keybinds.p1Attack && mode === "single" && game.player1) {
       attack(game.player1, pickAttackTarget(game.player1, game.ai));
@@ -11643,6 +12035,7 @@ function zoomView(factor, x, y) {
     menuView.zoom = clamp(menuView.zoom * factor, ...MENU_ZOOM_LIMITS);
     return;
   }
+  if (zoomBinoculars(factor)) return;
   const view = game.settings.cameraView;
   if (!view3d.active || !VIEW_ZOOM_LIMITS[view]) return;
   const [near, far] = VIEW_ZOOM_LIMITS[view];

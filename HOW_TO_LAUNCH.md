@@ -106,6 +106,27 @@ Breakpoints in `game.js` will work in Chrome.
 
 ---
 
+## Automated gameplay smoke tests
+
+The smoke tests start the local server, open the game in Chromium, and exercise
+the main menu, Free Play, missions, two-player ship selection, pause, and touch
+controls. They fail on uncaught browser errors and retain screenshots and traces
+for failed tests.
+
+```powershell
+cd C:\Coding\HarbourRun\tests
+npm install
+npm test
+```
+
+The tests use the Google Chrome installation already on the machine. If Chrome
+is missing, run `npx playwright install chromium` and remove `channel: "chrome"`
+from `playwright.config.js`. Use `npm run test:headed` to watch the browser while
+the tests run. The test server is started and stopped automatically on port
+`4173`.
+
+---
+
 ## Troubleshooting
 
 | Problem | Fix |

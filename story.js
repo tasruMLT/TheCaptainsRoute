@@ -6,50 +6,83 @@
 (function (root) {
   "use strict";
 
-  // The opening: a cold open on the seawall. No control; the camera moves along
-  // the wall and the voices are heard. Times are in seconds from the scene start.
+  // The opening: a cold open on Harbour A's breakwater at sunset. No control. The
+  // boys are seen from behind, dark against the low sun; while they talk the
+  // camera stays behind their heads or rests on the things round them (the
+  // radio, the game in Marco's hands, a ship far out). Times are in seconds from the
+  // scene start. Camera keys are in metres in the scene's own frame: the origin
+  // is the sea-side edge of the breakwater's walkway between the boys, x runs
+  // along the wall away from the land, y is up from the walkway, z is out to sea.
+  // Two keys at the same time make a cut; `fov` is the lens (vertical degrees).
+  // Each line's `seconds` is the length of its clip (assets/audio/story), so the
+  // next line can follow it the way people answer each other.
   const CHAPTER_ONE_OPENING = [
     {
       id: "seawall",
-      seconds: 60,
-      // camera: positions in model units, looking at a point on the wall
+      seconds: 22.5,
       camera: [
-        { t: 0, pos: [-22, 9, -40], look: [0, 3, 0] },
-        { t: 60, pos: [22, 9, -40], look: [0, 3, 0] }
+        // from the land end: the breakwater runs out to sea, two small figures on it
+        { t: 0, pos: [-16, 5, -8], look: [2, 0.3, 5], fov: 38 },
+        { t: 2.6, pos: [-13, 4.2, -6.6], look: [2, 0.3, 5], fov: 38 },
+        // the radio on the wall, its aerial against the sun
+        { t: 2.6, pos: [0.06, 0.045, -0.8], look: [0.04, 0.075, 0.3], fov: 30 },
+        { t: 4.7, pos: [0.05, 0.045, -0.7], look: [0.04, 0.075, 0.3], fov: 30 },
+        // Marco: "Next year..." (over his shoulder, the game in his hands)
+        { t: 4.7, pos: [-0.8, 1.25, -0.42], look: [-0.38, 0.44, 0.22], fov: 30 },
+        { t: 8.4, pos: [-0.77, 1.23, -0.38], look: [-0.34, 0.46, 0.22], fov: 30 },
+        // John: "Ships don't talk. They go places." (behind the two of them, the sea ahead)
+        { t: 8.4, pos: [0.06, 0.86, -1.6], look: [1.6, 0.6, 3], fov: 40 },
+        { t: 11.8, pos: [0.06, 0.85, -1.35], look: [1.6, 0.6, 3], fov: 40 },
+        // Marco: "And where would you go?" (behind Marco, John beyond him)
+        { t: 11.8, pos: [-0.95, 0.95, -1.35], look: [0.45, 0.68, 0.6], fov: 30 },
+        { t: 14.4, pos: [-0.9, 0.94, -1.28], look: [0.45, 0.68, 0.6], fov: 30 },
+        // John: "Wherever the curve of the sea ends." (over his shoulder, his hand along the horizon)
+        { t: 14.4, pos: [0.25, 0.62, -1.0], look: [0.9, 0.8, 4], fov: 40 },
+        { t: 17.4, pos: [0.25, 0.63, -0.92], look: [0.8, 0.8, 4], fov: 40 },
+        // the ship far out, and her horn
+        { t: 17.4, pos: [0.1, 0.9, -1.2], look: [250, 4, 650], fov: 7 },
+        { t: 19.8, pos: [0.1, 0.9, -1.2], look: [260, 4, 650], fov: 7 },
+        // the two of them from behind, the camera rising, the ship going on
+        { t: 19.8, pos: [-0.4, 1.0, -2.4], look: [1.2, 0.6, 3], fov: 40 },
+        { t: 22.5, pos: [-0.6, 1.8, -4.4], look: [1.8, 0.7, 4], fov: 40 }
       ],
       lines: [
-        { t: 4, who: "Radio", file: "seawall-radio", text: "...fog clearing by morning, light winds from the south-west..." },
-        { t: 14, who: "Marco", file: "seawall-marco-1", text: "Next year they'll have one that fits in your pocket and talks back." },
-        { t: 22, who: "John", file: "seawall-john-1", text: "Ships don't talk. They go places." },
-        { t: 28, who: "Marco", file: "seawall-marco-2", text: "And where would you go?" },
-        { t: 36, who: "John", file: "seawall-john-2", text: "Wherever the curve of the sea ends." }
+        { t: 0.6, seconds: 3.72, who: "Radio", file: "seawall-radio", text: "...fog clearing by morning, light winds from the south-west..." },
+        { t: 4.9, seconds: 3.2, who: "Marco", file: "seawall-marco-1", text: "Next year they'll have one that fits in your pocket and talks back." },
+        { t: 8.6, seconds: 2.79, who: "John", file: "seawall-john-1", text: "Ships don't talk. They go places." },
+        { t: 12.0, seconds: 1.45, who: "Marco", file: "seawall-marco-2", text: "And where would you go?" },
+        { t: 14.6, seconds: 2.55, who: "John", file: "seawall-john-2", text: "Wherever the curve of the sea ends." }
       ],
-      cues: [{ t: 45, sound: "horn" }]
+      cues: [{ t: 18.6, sound: "horn" }]
     },
     { id: "title", seconds: 3, title: "HARBOUR RUN", camera: null, lines: [], cues: [] }
   ];
 
-  // Interpolates the camera between its keys (a straight move, eased in and out).
+  // Interpolates the camera between its keys (eased in and out). Two keys at the
+  // same time are a cut: the camera jumps from the first to the second.
   function cameraAt(scene, t) {
     const keys = scene.camera;
     if (!keys || keys.length === 0) return null;
-    if (t <= keys[0].t) return { pos: keys[0].pos.slice(), look: keys[0].look.slice() };
+    const pick = (k) => ({ pos: k.pos.slice(), look: k.look.slice(), fov: k.fov || 42 });
+    if (t <= keys[0].t) return pick(keys[0]);
     const last = keys[keys.length - 1];
-    if (t >= last.t) return { pos: last.pos.slice(), look: last.look.slice() };
-    let a = keys[0];
-    let b = keys[1];
-    for (let i = 1; i < keys.length; i += 1) {
-      if (t <= keys[i].t) {
-        a = keys[i - 1];
-        b = keys[i];
-        break;
-      }
-    }
-    const span = b.t - a.t || 1;
-    const u = (t - a.t) / span;
+    if (t >= last.t) return pick(last);
+    let i = 1;
+    while (i < keys.length - 1 && t >= keys[i].t) i += 1;
+    const a = keys[i - 1];
+    const b = keys[i];
+    const span = b.t - a.t;
+    const u = span > 0 ? (t - a.t) / span : 1;
     const e = u * u * (3 - 2 * u); // ease in and out
-    const mix = (p, q) => p.map((v, i) => v + (q[i] - v) * e);
-    return { pos: mix(a.pos, b.pos), look: mix(a.look, b.look) };
+    const mix = (p, q) => p.map((v, k) => v + (q[k] - v) * e);
+    return { pos: mix(a.pos, b.pos), look: mix(a.look, b.look), fov: (a.fov || 42) + ((b.fov || 42) - (a.fov || 42)) * e };
+  }
+
+  // The lines being spoken at time t: who, which clip, and how far into it.
+  function speakingAt(scene, t) {
+    return scene.lines
+      .filter((line) => t >= line.t && t < line.t + (line.seconds || 0))
+      .map((line) => ({ who: line.who, file: line.file, at: t - line.t, seconds: line.seconds }));
   }
 
   // The runner. `scenes` is a list of scenes played in order.
@@ -67,7 +100,7 @@
 
     function state() {
       const scene = current();
-      if (!scene) return { done: true, scene: null, time, camera: null, cues: [], voices: [] };
+      if (!scene) return { done: true, scene: null, time, camera: null, cues: [], voices: [], speaking: [] };
       return {
         done: false,
         sceneId: scene.id,
@@ -76,7 +109,8 @@
         seconds: scene.seconds,
         camera: cameraAt(scene, time),
         cues: cuesNow,
-        voices: voicesNow
+        voices: voicesNow,
+        speaking: speakingAt(scene, time)
       };
     }
 
@@ -133,7 +167,7 @@
     };
   }
 
-  const api = { CHAPTER_ONE_OPENING, cameraAt, createStory };
+  const api = { CHAPTER_ONE_OPENING, cameraAt, speakingAt, createStory };
   root.HarbourStory = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

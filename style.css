@@ -51,6 +51,11 @@ html {
   height: 100%;
 }
 
+/* Binoculars, night vision: the 3D view in infra-red (white-hot, lifted so the dark sea shows lit and warm things). */
+#view3d.night-vision {
+  filter: grayscale(1) contrast(1.35) brightness(1.5);
+}
+
 #gameCanvas {
   object-fit: contain;
   touch-action: none;

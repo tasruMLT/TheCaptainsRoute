@@ -419,7 +419,7 @@ function crewSay(ship, role, key, every, text, { urgent = false, spoken = text }
   ship.crewSpokeAt = now;
   crewCard(ship, role, text);
   const who = humanShips().length > 1 ? `Captain ${ship.playerName || ""}` : "Captain";
-  speakCall(`${who}, ${spoken}`);
+  speakCall(`${who}, ${spoken}`, urgent);
   return true;
 }
 

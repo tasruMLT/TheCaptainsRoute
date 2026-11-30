@@ -4197,11 +4197,11 @@ function drawConningScreen(nav, ship, own) {
   }
   ibDial(g, 175, 304, 32, "RUD", 0.5 + rudder * 0.5);
   ibReadouts(g, 372, [
-    ["HDG", `${bearingText(heading)}°`],
+    ["HDG", `${bearingText(heading)}ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°`],
     ["STW kn", ((ship.speed / ship.maxSpeed) * topKnots).toFixed(1)],
     ["SOG kn", ((speedOver / ship.maxSpeed) * topKnots).toFixed(1)],
-    ["COG", moving ? `${bearingText(course)}°` : "---"],
-    ["ROT °/s", `${nav.turn > 0.5 ? "S " : nav.turn < -0.5 ? "P " : ""}${Math.abs(nav.turn).toFixed(0)}`]
+    ["COG", moving ? `${bearingText(course)}ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°` : "---"],
+    ["ROT ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°/s", `${nav.turn > 0.5 ? "S " : nav.turn < -0.5 ? "P " : ""}${Math.abs(nav.turn).toFixed(0)}`]
   ]);
   tex.needsUpdate = true;
 }
@@ -4464,7 +4464,7 @@ function drawRadarScreen(nav, ship, own, t) {
   const nm = (units) => (units / NAV_NM).toFixed(2);
   ibReadouts(g, 390, [
     ["TGT RNG", shown ? nm(shown.range) : "--"],
-    ["TGT BRG", shown ? `${bearingText(shown.bearing)}°` : "--"],
+    ["TGT BRG", shown ? `${bearingText(shown.bearing)}ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°` : "--"],
     ["CPA NM", shown ? nm(shown.cpa) : "--"],
     ["TCPA", shown && shown.tcpa > 0.5 && shown.tcpa < 600 ? `${Math.round(shown.tcpa)} s` : "--"],
     ["TARGETS", String(targets.length)]
@@ -6025,8 +6025,12 @@ function updateShip(ship, o, dt) {
   const port = seaHeight(p.x - fz * B, p.z + fx * B); // local +Z side
   const starboard = seaHeight(p.x + fz * B, p.z - fx * B);
   const mid = seaHeight(p.x, p.z, midSlope);
-  // Foil-borne, the foils ride under the waves; made fast, the lines hold her.
-  const steady = (1 - 0.7 * o.lift) * (1 - 0.6 * (ship.berth ? ship.ropes || 0 : 0));
+  // Foil-borne, the foils ride under the waves. Made fast to the quay, the
+  // lines hold her: with all five lines on, the sea and the wind no longer move
+  // the hull at all, whatever its size (a part-made line eases it part way).
+  const tied = ship.berth ? ship.ropes || 0 : 0;
+  const steady = (1 - 0.7 * o.lift) * (1 - tied);
+  const free = 1 - tied;
 
   // Wind heel: wind on the beam leans the ship away from it, growing with
   // the square of the wind speed (wind pressure).
@@ -6036,9 +6040,9 @@ function updateShip(ship, o, dt) {
 
   const waveRoll = clamp(-Math.atan2(port - starboard, B * 2), -0.5, 0.5) * steady;
   const wavePitch = clamp(Math.atan2(bow - stern, L * 2), -0.5, 0.5) * steady;
-  springStep(o, "roll", waveRoll + windHeel + turnHeel, motion.roll, step);
+  springStep(o, "roll", waveRoll + (windHeel + turnHeel) * free, motion.roll, step);
   springStep(o, "pitch", wavePitch, motion.pitch, step);
-  springStep(o, "heave", (bow + stern + port + starboard + mid) / 5, motion.heave, step);
+  springStep(o, "heave", ((bow + stern + port + starboard + mid) / 5) * free, motion.heave, step);
   o.roll = clamp(o.roll, -MAX_SEA_ROLL, MAX_SEA_ROLL);
 
   // Yaw: the sea pushing the bow and stern sideways by different amounts
@@ -6492,6 +6496,7 @@ function updateFoilSpray(ship, o, dt) {
 function shipList() {
   if (game.harbourShip) return [game.harbourShip];
   const list = game.galley ? [game.galley.boat] : [];
+  list.push(...game.merchants); // merchant ships work the open sea in Free Play
   if (game.player1) list.push(game.player1);
   if (mode === "local" && game.player2) list.push(game.player2);
   if (piratesAbout()) {
@@ -9177,6 +9182,8 @@ function updateSub(e, o) {
 
 const subObjects = new Map();
 
+
+
 function createMissile(m) {
   const root = new THREE.Group();
   const color = new THREE.Color(m.color || (m.kind === "sonic" ? "#63e0ff" : "#ff7147"));
@@ -10111,6 +10118,7 @@ function harbourTown(root, h, seedStart) {
     im.receiveShadow = true;
     root.add(im);
   }
+  return { houses, trees }; // the Christmas scenery (buildXmasGroup) dresses the same plots
 }
 
 // A harbour is built from ~130 small parts (bollards, fenders, quay slabs,
@@ -10214,7 +10222,7 @@ function buildHarbour(h, color, seed) {
 
   harbourPumps(pumps, h);
   harbourRoads(modern, h, seed + 1);
-  harbourTown(modern, h, seed);
+  const town = harbourTown(modern, h, seed);
 
   // The two berths, one along each quay: a ship that comes to rest in the
   // basin is eased into the nearer free one.
@@ -10239,8 +10247,601 @@ function buildHarbour(h, color, seed) {
   root.add(modern, pumps);
   root.userData.swaps = [modern, pumps];
   scene.add(root);
-  harbourEras.push({ h, root, modern, pumps, old: null });
+  harbourEras.push({ h, root, modern, pumps, old: null, town, xmas: null, oldXmas: null });
+  return root;
 }
+
+// ---------------------------------------------------------------------------
+// Christmas scenery (game.js christmasOn), over the present-day harbour towns:
+// a plaza with a lit tree and stalls in each harbour's inland corner, snow on
+// the roofs and falling, folk who walk the streets and orbit the tree, talk in
+// pairs with speech bubbles, and wave. Built on the first Christmas frame (the
+// figures need the dockyard materials), then only shown or hidden. Every
+// figure's arm is its own group, so the waving and talking can move it.
+// ---------------------------------------------------------------------------
+const xmasAnims = []; // (T) => void, run each frame while Christmas is on
+const xmasLamps = []; // point-light clouds: bright and twinkling at night, dim by day
+const xmasStars = []; // tree stars: lit at night
+let xmasBuilt = false;
+let xmasSnowyLand = false; // the grass is white while Christmas is on
+const XMAS_PHRASES = ["Merry Christmas!", "Ho ho ho!", "Lovely lights!", "Happy Christmas!", "Stay warm!"];
+const XMAS_TUNICS = [0xa3322a, 0x2e6b3a, 0x243b5c, 0x6b4a2e, 0xd9cbb0];
+const XMAS_LIGHTS = [0xffd9a0, 0xff5a4a, 0x6fb0ff, 0x7dff9a, 0xffffff];
+const XMAS_CLOUD_Y = 95; // the height of the snow clouds over the harbour
+const XMAS_PLAZA = { a: -50, b: -50 }; // the harbour's inland corner, clear of the houses
+
+// A harbour-frame point as a world position, y above the land.
+function xmasAt(h, a, b, y = 0) {
+  const p = harbourPoint(h, a, b);
+  return toWorld(p.x, p.y, LAND_TOP + y);
+}
+
+// World heading of a figure that moves (da, db) in the harbour frame.
+function xmasFace(h, a, b, da, db) {
+  const p = xmasAt(h, a, b);
+  const q = xmasAt(h, a + da, b + db);
+  return Math.atan2(q.x - p.x, q.z - p.z);
+}
+
+// A speech bubble: white, rounded, with a short phrase.
+function xmasBubble(text) {
+  const cv = document.createElement("canvas");
+  cv.width = 256;
+  cv.height = 96;
+  const c = cv.getContext("2d");
+  c.fillStyle = "rgba(255,255,255,0.95)";
+  c.beginPath();
+  c.roundRect(6, 6, 244, 66, 22);
+  c.fill();
+  c.beginPath();
+  c.moveTo(114, 70);
+  c.lineTo(128, 92);
+  c.lineTo(142, 70);
+  c.fill();
+  c.fillStyle = "#6b1a1a";
+  c.font = "bold 30px Segoe UI, Arial, sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(text, 128, 40);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+  s.scale.set(1.25, 0.47, 1);
+  s.position.set(0, 0.95, 0);
+  s.visible = false;
+  return s;
+}
+
+// A townsman whose arm can move (not merged into the body).
+function xmasFigure(R, tunic, h, a, b, facing) {
+  const f = makeShipwright(R, mat(tunic, { roughness: 0.9 }), false);
+  mergeStaticMeshes(f.g, new Set([f.arm]));
+  f.g.position.copy(xmasAt(h, a, b));
+  f.g.rotation.y = facing;
+  return f;
+}
+
+// Walks to and fro along a street's centre line.
+function xmasWalker(h, road, R, out) {
+  const [a0, a1, b0, b1] = road;
+  const alongB = b1 - b0 > a1 - a0;
+  const lo = (alongB ? b0 : a0) + 2;
+  const hi = (alongB ? b1 : a1) - 2;
+  const lane = alongB ? (a0 + a1) / 2 : (b0 + b1) / 2;
+  const f = xmasFigure(R, XMAS_TUNICS[Math.floor(R() * XMAS_TUNICS.length)], h, lane, lane, 0);
+  const phase = R() * 2;
+  const speed = 0.035 + R() * 0.03;
+  out.group.add(f.g);
+  xmasAnims.push((T) => {
+    const k = (T * speed + phase) % 2; // one way, then back
+    const way = k < 1 ? 1 : -1;
+    const s = lo + (hi - lo) * (k < 1 ? k : 2 - k);
+    const a = alongB ? lane : s;
+    const b = alongB ? s : lane;
+    f.g.position.copy(xmasAt(h, a, b, Math.abs(Math.sin(T * 7 + phase)) * 0.03));
+    f.g.rotation.y = xmasFace(h, a, b, alongB ? 0 : way, alongB ? way : 0);
+    f.arm.rotation.z = Math.sin(T * 7 + phase) * 0.12; // the swing of the arm
+  });
+}
+
+// A vendor standing behind a stall, calling to passers-by.
+function xmasVendor(h, a, b, facing, out, R) {
+  const f = xmasFigure(R, XMAS_TUNICS[Math.floor(R() * XMAS_TUNICS.length)], h, a, b, facing);
+  out.group.add(f.g);
+  const ph = R() * 6;
+  xmasAnims.push((T) => {
+    f.arm.rotation.z = 0.25 + 0.3 * Math.sin(T * 2.1 + ph);
+  });
+}
+
+// A customer: walks from the plaza to the stall, stops to look and buy, walks
+// back, and rests. Each has its own timing.
+function xmasCustomer(h, P, s, out, R) {
+  const ang = R() * Math.PI * 2;
+  const start = { a: P.a + Math.cos(ang) * 10, b: P.b + Math.sin(ang) * 10 };
+  const du = (P.a - s.a) / 7; // from the stall towards the plaza
+  const dv = (P.b - s.b) / 7;
+  const front = { a: s.a + du * 2.4, b: s.b + dv * 2.4 };
+  const f = xmasFigure(R, XMAS_TUNICS[Math.floor(R() * XMAS_TUNICS.length)], h, start.a, start.b, 0);
+  out.group.add(f.g);
+  const period = 14;
+  const offset = R() * period;
+  const at = (p, q, u) => ({ a: p.a + (q.a - p.a) * u, b: p.b + (q.b - p.b) * u });
+  let face = xmasFace(h, start.a, start.b, front.a - start.a, front.b - start.b);
+  xmasAnims.push((T) => {
+    const k = (T + offset) % period;
+    let p = start;
+    let arm = 0;
+    if (k < 3) {
+      p = at(start, front, k / 3);
+      face = xmasFace(h, p.a, p.b, front.a - start.a, front.b - start.b);
+    } else if (k < 8) {
+      p = front;
+      arm = 0.5 + 0.25 * Math.sin(T * 2.5 + offset); // looking, then reaching to buy
+      face = xmasFace(h, front.a, front.b, s.a - front.a, s.b - front.b);
+    } else if (k < 11) {
+      p = at(front, start, (k - 8) / 3);
+      face = xmasFace(h, p.a, p.b, start.a - front.a, start.b - front.b);
+    } else {
+      face = xmasFace(h, start.a, start.b, P.a - start.a, P.b - start.b);
+    }
+    f.g.position.copy(xmasAt(h, p.a, p.b, Math.abs(Math.sin(T * 6 + offset)) * 0.02));
+    f.g.rotation.y = face;
+    f.arm.rotation.z = arm;
+  });
+}
+
+// Two people talking face to face: their hands move, and one of them has a
+// speech bubble at a time.
+function xmasTalkers(h, a, b, phase, out, R) {
+  const people = [0, 1].map((k) => {
+    const facing = xmasFace(h, a + k * 1.5, b, k ? -1 : 1, 0);
+    const f = xmasFigure(R, XMAS_TUNICS[k ? 2 : 0], h, a + k * 1.5, b, facing);
+    f.bubble = xmasBubble(XMAS_PHRASES[Math.floor(R() * XMAS_PHRASES.length)]);
+    f.g.add(f.bubble);
+    out.group.add(f.g);
+    return { f, k, x: a + k * 1.5 };
+  });
+  xmasAnims.push((T) => {
+    people.forEach(({ f, k, x }) => {
+      f.g.position.copy(xmasAt(h, x, b, Math.abs(Math.sin(T * 5 + k)) * 0.02));
+      f.arm.rotation.z = 0.35 + 0.3 * Math.sin(T * 3.1 + phase + k * 2);
+      f.bubble.visible = (Math.floor((T + phase * 4) / 5) + k) % 2 === 0;
+    });
+  });
+}
+
+// Stands by a stall, and now and then lifts an arm to wave at passers-by.
+function xmasWaver(h, a, b, facing, phase, out, R) {
+  const f = xmasFigure(R, XMAS_TUNICS[Math.floor(R() * XMAS_TUNICS.length)], h, a, b, facing);
+  out.group.add(f.g);
+  xmasAnims.push((T) => {
+    const waving = (T + phase) % 9 < 2.4;
+    f.arm.rotation.z = waving ? Math.PI * 0.82 + Math.sin(T * 10) * 0.25 : 0;
+  });
+}
+
+// A market stall: a timber table under a striped canopy, facing `facing`.
+function xmasStall(h, a, b, facing, DMx, lights) {
+  const K = 1.6; // the stalls are this many times the first sketch
+  const g = new THREE.Group();
+  g.position.copy(xmasAt(h, a, b));
+  g.rotation.y = facing;
+  g.scale.setScalar(K);
+  const stripes = mat(0xffffff, { roughness: 0.8, map: xmasTextures().stripes });
+  const red = stripes;
+  const cream = stripes;
+  g.add(box(2.6, 0.9, 1.3, DMx.timber, 0, 0.45, 0));
+  for (const [x, z] of [[-1.2, -0.55], [1.2, -0.55], [-1.2, 0.55], [1.2, 0.55]]) g.add(box(0.12, 2.2, 0.12, DMx.timber, x, 1.1, z));
+  g.add(box(1.35, 0.12, 1.9, red, -0.67, 2.2, 0), box(1.35, 0.12, 1.9, cream, 0.67, 2.2, 0));
+  const garland = mat(0x2f8f4a, { roughness: 0.8 });
+  g.add(box(2.9, 0.14, 0.16, garland, 0, 2.3, 0.98), box(2.9, 0.14, 0.16, garland, 0, 2.3, -0.98));
+  g.add(box(0.5, 0.3, 0.9, mat(0xe0572a, { roughness: 0.7 }), -0.6, 1.05, 0), box(0.5, 0.3, 0.9, mat(0x3f8f4a, { roughness: 0.7 }), 0.6, 1.05, 0));
+  // warm lamps under the canopy, lit at night
+  for (let i = 0; i < 6; i++) {
+    const p = xmasAt(h, a, b, 1.9 * K);
+    lights.push([p.x + (i - 2.5) * 0.45 * K, p.y, p.z, 0xffc070]);
+  }
+  return g;
+}
+
+// A snowman with a black hat.
+function xmasSnowman(h, a, b) {
+  const g = new THREE.Group();
+  g.position.copy(xmasAt(h, a, b));
+  const white = mat(0xf6fbff, { roughness: 0.7 });
+  g.add(mesh(SphG(0.42, 10, 8), white), mesh(SphG(0.3, 10, 8), white), mesh(SphG(0.2, 10, 8), white));
+  g.children[0].position.y = 0.42;
+  g.children[1].position.y = 0.95;
+  g.children[2].position.y = 1.4;
+  g.add(box(0.36, 0.06, 0.36, mat(0x1a1a1a), 0, 1.66, 0), box(0.22, 0.3, 0.22, mat(0x1a1a1a), 0, 1.84, 0));
+  return g;
+}
+
+// A lit Christmas tree: three cones, a gold star, and coloured lights on the boughs.
+function xmasTree(h, a, b, lights) {
+  const K = 2.4; // the plaza tree is this many times the town's pines
+  const g = new THREE.Group();
+  g.position.copy(xmasAt(h, a, b));
+  const tex = xmasTextures();
+  g.add(mesh(new THREE.CylinderGeometry(0.25 * K, 0.35 * K, 1.2 * K, 6), mat(0xffffff, { roughness: 0.95, map: tex.bark })).translateY(0.6 * K));
+  const foliage = mat(0xffffff, { roughness: 0.9, map: tex.foliage });
+  for (const [r, hh, y] of [[2.4, 3.6, 2.8], [1.9, 3.0, 4.6], [1.3, 2.4, 6.2]]) {
+    g.add(mesh(new THREE.ConeGeometry(r * K, hh * K, 9).translate(0, y * K, 0), foliage));
+    for (let i = 0; i < 60; i++) {
+      const t = Math.random();
+      const rr = r * K * (1 - t) * 0.95;
+      const th = Math.random() * Math.PI * 2;
+      const p = xmasAt(h, a, b, (y - hh / 2 + t * hh) * K);
+      lights.push([p.x + rr * Math.cos(th), p.y, p.z + rr * Math.sin(th), XMAS_LIGHTS[Math.floor(Math.random() * XMAS_LIGHTS.length)]]);
+    }
+  }
+  // baubles on the boughs, in red, gold, blue and silver
+  const BAUBLES = [0xc0262d, 0xf2c14e, 0x2f6fc0, 0xdfe6ee];
+  const bauble = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28 * K, 8, 6), mat(0xffffff, { roughness: 0.25, metalness: 0.5 }), 60);
+  const bm = new THREE.Matrix4();
+  const bc = new THREE.Color();
+  for (let i = 0; i < 60; i++) {
+    const [r, hh, y] = [[2.4, 3.6, 2.8], [1.9, 3.0, 4.6], [1.3, 2.4, 6.2]][i % 3];
+    const t = Math.random();
+    const rr = r * K * (1 - t) * 1.02;
+    const th = Math.random() * Math.PI * 2;
+    bauble.setMatrixAt(i, bm.makeTranslation(rr * Math.cos(th), (y - hh / 2 + t * hh) * K, rr * Math.sin(th)));
+    bauble.setColorAt(i, bc.setHex(BAUBLES[i % BAUBLES.length]));
+  }
+  g.add(bauble);
+  const star = mat(0xffd34d, { emissive: 0xffb020, emissiveIntensity: 0.3 });
+  xmasStars.push(star);
+  g.add(mesh(new THREE.OctahedronGeometry(0.45 * K), star).translateY(8.1 * K));
+  return g;
+}
+
+// All the lights as one soft point cloud, twinkling together.
+function xmasLightCloud(lights) {
+  const pos = new Float32Array(lights.length * 3);
+  const col = new Float32Array(lights.length * 3);
+  const c = new THREE.Color();
+  lights.forEach(([x, y, z, hex], i) => {
+    pos.set([x, y, z], i * 3);
+    c.setHex(hex);
+    col.set([c.r, c.g, c.b], i * 3);
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: glowSoft, vertexColors: true, size: 2.2, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }));
+  xmasLamps.push(pts.material);
+  return pts;
+}
+
+// Falling snow over one harbour, only from the clouds above it: a few cloud
+// puffs hang over the town, and each flake falls from under one of them. The
+// fall is a function of the clock, so nothing is stored between frames.
+function xmasSnowfall(h, R) {
+  const puffCount = 5;
+  const n = 420;
+  const centre = xmasAt(h, 30, 30);
+  const group = new THREE.Group();
+  const puffs = Array.from({ length: puffCount }, (_, k) => {
+    const x = centre.x + (R() - 0.5) * 300;
+    const z = centre.z + (R() - 0.5) * 300;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudPuffTex[k % cloudPuffTex.length], color: 0xe6ecf2, transparent: true, opacity: 0.85, depthWrite: false }));
+    sprite.position.set(x, XMAS_CLOUD_Y, z);
+    sprite.scale.set(70 + R() * 40, 36 + R() * 14, 1);
+    group.add(sprite);
+    return { x, z, r: 45 };
+  });
+  const pos = new Float32Array(n * 3);
+  const flakes = Array.from({ length: n }, (_, i) => {
+    const puff = puffs[i % puffCount];
+    const a = R() * Math.PI * 2;
+    const d = Math.sqrt(R()) * puff.r;
+    return { puff, x: Math.cos(a) * d, z: Math.sin(a) * d, ph: R(), sp: 0.7 + R() * 0.6 };
+  });
+  const attr = new THREE.BufferAttribute(pos, 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", attr);
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: glowSoft, color: 0xffffff, size: 4.5, transparent: true, opacity: 0.85, depthWrite: false }));
+  pts.frustumCulled = false;
+  xmasAnims.push((T) => {
+    flakes.forEach((f, i) => {
+      pos[i * 3] = f.puff.x + f.x + Math.sin(T * 0.6 + f.ph * 9) * 4;
+      pos[i * 3 + 1] = XMAS_CLOUD_Y - ((T * 9 * f.sp + f.ph * XMAS_CLOUD_Y) % (XMAS_CLOUD_Y - LAND_TOP));
+      pos[i * 3 + 2] = f.puff.z + f.z + Math.cos(T * 0.5 + f.ph * 7) * 4;
+    });
+    attr.needsUpdate = true;
+  });
+  group.add(pts);
+  return group;
+}
+
+// The market plaza: the open spot in the town (clear of houses, trees and
+// roads) that lies nearest the quay side, where the camera looks.
+function xmasPlazaSpot(h, data) {
+  let best = null;
+  for (let a = -160; a <= 40; a += 8) {
+    for (let b = -160; b <= 240; b += 8) {
+      if (!onCoast(h, a, b, 10) || onRoad(a, b, 8)) continue;
+      const p = harbourPoint(h, a, b);
+      let clear = 30;
+      for (const hs of data.houses) clear = Math.min(clear, Math.hypot(hs.x - p.x, hs.y - p.y));
+      for (const t of data.trees) clear = Math.min(clear, Math.hypot(t.x - p.x, t.y - p.y) + 2);
+      if (clear < 12) continue;
+      const score = clear - 0.05 * Math.hypot(a, b - 150);
+      if (!best || score > best.score) best = { a, b, score };
+    }
+  }
+  return best || { a: -50, b: -50 };
+}
+
+// Textures for the Christmas scenery, drawn on a canvas once: needled foliage
+// with snow flecks, bark, paving stones, and red and cream canopy stripes.
+let xmasTex = null;
+function xmasTextures() {
+  if (xmasTex) return xmasTex;
+  const make = (size, draw, repeat = 1) => {
+    const cv = document.createElement("canvas");
+    cv.width = size;
+    cv.height = size;
+    draw(cv.getContext("2d"), size);
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repeat, repeat);
+    return t;
+  };
+  xmasTex = {
+    foliage: make(256, (c, s) => {
+      const r = seeded(31);
+      c.fillStyle = "#1f4a2a";
+      c.fillRect(0, 0, s, s);
+      for (let i = 0; i < 900; i++) {
+        const v = r();
+        c.fillStyle = v < 0.45 ? "rgba(10,36,18,0.75)" : v < 0.85 ? "rgba(70,135,70,0.6)" : "rgba(236,244,250,0.75)";
+        c.beginPath();
+        c.arc(r() * s, r() * s, 1 + r() * 3, 0, Math.PI * 2);
+        c.fill();
+      }
+    }),
+    bark: make(128, (c, s) => {
+      const r = seeded(37);
+      c.fillStyle = "#6b4a2c";
+      c.fillRect(0, 0, s, s);
+      for (let i = 0; i < 160; i++) {
+        c.fillStyle = r() < 0.5 ? "rgba(40,24,12,0.6)" : "rgba(150,110,70,0.5)";
+        c.fillRect(r() * s, r() * s, 1 + r() * 2, 8 + r() * 30);
+      }
+    }),
+    paving: make(256, (c, s) => {
+      const r = seeded(41);
+      c.fillStyle = "#8a7a5c";
+      c.fillRect(0, 0, s, s);
+      for (let row = 0; row < 8; row++) {
+        for (let x = -(row % 2) * 32; x < s; x += 64) {
+          const v = r();
+          c.fillStyle = `rgb(${170 + v * 40},${150 + v * 36},${115 + v * 30})`;
+          c.fillRect(x + 2, row * 32 + 2, 60, 28);
+        }
+      }
+    }, 6),
+    stripes: make(64, (c, s) => {
+      for (let x = 0; x < s; x += 16) {
+        c.fillStyle = (x / 16) % 2 ? "#f4ecd8" : "#b3262e";
+        c.fillRect(x, 0, 16, s);
+      }
+    })
+  };
+  return xmasTex;
+}
+
+// A string of lights hanging between two points (a sagging curve).
+function xmasStrand(h, s, t, lights) {
+  const A = xmasAt(h, s.a, s.b, 4.5);
+  const B = xmasAt(h, t.a, t.b, 4.5);
+  for (let k = 0; k <= 16; k++) {
+    const u = k / 16;
+    const sag = Math.sin(Math.PI * u) * 1.6;
+    lights.push([A.x + (B.x - A.x) * u, A.y + (B.y - A.y) * u - sag, A.z + (B.z - A.z) * u, XMAS_LIGHTS[k % XMAS_LIGHTS.length]]);
+  }
+}
+
+// The square round the tree: paved, with lantern posts at the corners, presents
+// under the tree, and strings of lights between the stalls.
+function xmasSquare(h, P, stalls, lights, statics) {
+  const paving = mat(0xffffff, { roughness: 0.95, map: xmasTextures().paving });
+  const ground = xmasAt(h, P.a, P.b, 0.05);
+  statics.add(box(30, 0.3, 30, paving, ground.x, ground.y, ground.z));
+  const iron = mat(0x2a2a2e, { roughness: 0.6 });
+  for (const [da, db] of [[-13, -13], [13, -13], [-13, 13], [13, 13]]) {
+    const base = xmasAt(h, P.a + da, P.b + db, 0);
+    statics.add(cylinder(0.12, 0.16, 4.5, iron, base.x, base.y + 2.25, base.z, 8));
+    const top = xmasAt(h, P.a + da, P.b + db, 4.6);
+    lights.push([top.x, top.y, top.z, 0xffe2a0], [top.x, top.y, top.z, 0xffe2a0]);
+  }
+  const presents = [[-1.8, 1.2, 0xb3262e], [1.5, -1.4, 0x2f6fc0], [-0.4, -1.9, 0xf2c14e], [2.0, 1.5, 0x3f8f4a]];
+  for (const [da, db, c] of presents) {
+    const q = xmasAt(h, P.a + da, P.b + db, 0.3);
+    statics.add(box(0.9, 0.6, 0.9, mat(c, { roughness: 0.6 }), q.x, q.y, q.z));
+  }
+  for (let i = 0; i < stalls.length; i++) xmasStrand(h, stalls[i], stalls[(i + 1) % stalls.length], lights);
+}
+
+// The Christmas scenery for one town (present-day or walled): the lit tree and
+// stalls on the plaza, lights on the trees (snow on the present-day pines and
+// roofs), and the folk. Returns { X, sound } with X hidden.
+function buildXmasGroup(h, data) {
+  const X = new THREE.Group();
+  const P = xmasPlazaSpot(h, data);
+  const statics = new THREE.Group();
+  const lights = [];
+  const people = new THREE.Group();
+  const out = { group: people };
+  const R = seeded(Math.round(P.a * 13 + P.b * 7 + 900));
+  // Trees: lights on every one, and snow caps on the present-day pines.
+  const pineCaps = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), mat(0xf6fbff, { roughness: 0.7, flatShading: true }), data.trees.filter((t) => t.pine).length);
+  const cm = new THREE.Matrix4();
+  let pi = 0;
+  for (const t of data.trees) {
+    const hh = t.h * 0.8; // the crown's height and radius, as harbourTown placed it
+    const r = t.h * 0.3;
+    const cy = LAND_TOP + t.h * 0.6;
+    if (t.pine) pineCaps.setMatrixAt(pi++, cm.compose(toWorld(t.x, t.y, cy + hh * 0.275), new THREE.Quaternion(), new THREE.Vector3(r * 0.55, hh * 0.45, r * 0.55)));
+    for (let k = 0; k < 14; k++) {
+      const tt = Math.random();
+      const rr = r * (1 - tt) * 0.95;
+      const th = Math.random() * Math.PI * 2;
+      const p = toWorld(t.x, t.y, cy - hh / 2 + tt * hh);
+      lights.push([p.x + rr * Math.cos(th), p.y, p.z + rr * Math.sin(th), XMAS_LIGHTS[Math.floor(Math.random() * XMAS_LIGHTS.length)]]);
+    }
+  }
+  if (data.snowRoofs) {
+    const caps = new THREE.InstancedMesh(new THREE.CylinderGeometry(0, 0.75, 1, 4).rotateY(Math.PI / 4), mat(0xf4f8fb, { roughness: 0.7, flatShading: true }), data.houses.length);
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    data.houses.forEach((hs, i) => {
+      q.setFromAxisAngle(up, hs.turn);
+      caps.setMatrixAt(i, cm.compose(toWorld(hs.x, hs.y, LAND_TOP + hs.h + 0.86), q, new THREE.Vector3(hs.w * 1.46, 1.65, hs.d * 1.46)));
+    });
+    X.add(caps);
+  }
+  X.add(pineCaps);
+  // The plaza: the tree in the middle, four stalls round it.
+  statics.add(xmasTree(h, P.a, P.b, lights));
+  const stalls = [[-7, 0], [7, 0], [0, -7], [0, 7]].map(([da, db]) => ({ a: P.a + da, b: P.b + db }));
+  for (const s of stalls) statics.add(xmasStall(h, s.a, s.b, xmasFace(h, s.a, s.b, P.a - s.a, P.b - s.b), DM, lights));
+  xmasSquare(h, P, stalls, lights, statics);
+  mergeStaticMeshes(statics, new Set());
+  X.add(statics, xmasLightCloud(lights), xmasSnowfall(h, R));
+  // A vendor behind each stall, and two customers each who walk up to look or buy.
+  for (const s of stalls) {
+    const du = (s.a - P.a) / 7;
+    const dv = (s.b - P.b) / 7;
+    xmasVendor(h, s.a + du * 1.4, s.b + dv * 1.4, xmasFace(h, s.a, s.b, -du, -dv), out, R);
+    xmasCustomer(h, P, s, out, R);
+    xmasCustomer(h, P, s, out, R);
+  }
+  // Talkers and a waver near the plaza; walkers along the streets (present-day town only).
+  xmasTalkers(h, P.a - 12, P.b + 4, 1, out, R);
+  xmasWaver(h, P.a + 4, P.b - 12, xmasFace(h, P.a + 4, P.b - 12, -4, 12), 3, out, R);
+  if (data.roads) for (const idx of [0, 2, 4, 6]) {
+    xmasWalker(h, HARBOUR_ROADS[idx], R, out);
+    xmasWalker(h, HARBOUR_ROADS[idx], R, out);
+  }
+  X.add(people); // not merged: each figure's arm moves (see xmasFigure)
+  X.visible = false;
+  // Stall fronts, where the chatter comes from (game coordinates).
+  const sound = stalls.map((s) => harbourPoint(h, s.a, s.b));
+  return { X, sound };
+}
+
+// Builds a town's Christmas scenery into the scene (once per town).
+function addXmas(e, data, walled) {
+  if (!DM) DM = dockMaterials(dockTextures());
+  const rec = buildXmasGroup(e.h, data);
+  scene.add(rec.X);
+  if (walled) e.oldXmas = rec;
+  else e.xmas = rec;
+}
+
+const xmasBursts = []; // fireworks: { pts, mat, attr, pos, vel, origin, born }
+let xmasNextBurst = 8;
+let xmasNextChatter = 1;
+
+// One firework: a burst of coloured sparks above a game point.
+function xmasLaunchFirework(gx, gy, height, T) {
+  const n = 90;
+  const origin = toWorld(gx, gy, height);
+  const pos = new Float32Array(n * 3);
+  const vel = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const th = Math.random() * Math.PI * 2;
+    const ph = Math.acos(2 * Math.random() - 1);
+    const s = 10 + Math.random() * 12;
+    vel.set([Math.sin(ph) * Math.cos(th) * s, Math.cos(ph) * s, Math.sin(ph) * Math.sin(th) * s], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  const attr = new THREE.BufferAttribute(pos, 3);
+  geo.setAttribute("position", attr);
+  const mat = new THREE.PointsMaterial({ map: glowSoft, color: new THREE.Color().setHSL(Math.random(), 1, 0.65), size: 3.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  scene.add(pts);
+  xmasBursts.push({ pts, mat, attr, pos, vel, origin, born: T });
+  playFireworkBang(gx, gy);
+}
+
+function xmasUpdateBursts(T) {
+  for (let k = xmasBursts.length - 1; k >= 0; k--) {
+    const b = xmasBursts[k];
+    const age = T - b.born;
+    if (age > 2.6) {
+      scene.remove(b.pts);
+      b.pts.geometry.dispose();
+      b.mat.dispose();
+      xmasBursts.splice(k, 1);
+      continue;
+    }
+    for (let i = 0; i < b.pos.length / 3; i++) {
+      b.pos[i * 3] = b.origin.x + b.vel[i * 3] * age;
+      b.pos[i * 3 + 1] = b.origin.y + b.vel[i * 3 + 1] * age - 4.5 * age * age;
+      b.pos[i * 3 + 2] = b.origin.z + b.vel[i * 3 + 2] * age;
+    }
+    b.attr.needsUpdate = true;
+    b.mat.opacity = 1 - age / 2.6;
+  }
+}
+
+// Each frame: the Christmas scenery shows over whichever town is on screen (the
+// present-day towns, or the walled town) while the season is on. At night the
+// lights cycle through colours, now and then a firework goes up, and the
+// stalls' chatter drifts out.
+function updateChristmas() {
+  const on = christmasOn();
+  const old = oldPort.shown;
+  const T = clock.t;
+  xmasUpdateBursts(T);
+  if (on && !xmasBuilt) {
+    for (const e of harbourEras) addXmas(e, e.town, false);
+    xmasBuilt = true;
+  }
+  if (on && old) for (const e of harbourEras) if (!e.oldXmas && e.old) addXmas(e, e.old.userData.town, true);
+  for (const e of harbourEras) {
+    if (e.xmas) e.xmas.X.visible = on && !old;
+    if (e.oldXmas) e.oldXmas.X.visible = on && old;
+  }
+  if (!on) return;
+  const lit = night.on;
+  if (lit) {
+    const hue = (T * 0.06) % 1;
+    for (const m of xmasLamps) {
+      m.color.setHSL(hue, 0.9, 0.6);
+      m.opacity = 0.85 + 0.15 * Math.sin(T * 2.3);
+      m.size = 3.2;
+    }
+  } else {
+    for (const m of xmasLamps) {
+      m.color.setHex(0xffffff);
+      m.opacity = 0.35;
+      m.size = 2.0;
+    }
+  }
+  for (const m of xmasStars) m.emissiveIntensity = lit ? 2.2 : 0.3;
+  // White land while the season is on (the icebreaker's polar look already sets it).
+  if (!polar.applied && xmasSnowyLand !== on) {
+    xmasSnowyLand = on;
+    grassMat.color.setHex(on ? 0xf2f6fa : 0x4d8a38);
+  }
+  const sounds = harbourEras.map((e) => (old ? e.oldXmas : e.xmas)).filter(Boolean).flatMap((r) => r.sound);
+  if (sounds.length && T > xmasNextChatter) {
+    const sp = sounds[Math.floor(Math.random() * sounds.length)];
+    playChildChatter(sp.x, sp.y);
+    xmasNextChatter = T + 1.5 + Math.random() * 3;
+  }
+  if (lit && sounds.length && T > xmasNextBurst && xmasBursts.length < 3) {
+    const sp = sounds[Math.floor(Math.random() * sounds.length)];
+    xmasLaunchFirework(sp.x + (Math.random() - 0.5) * 160, sp.y + (Math.random() - 0.5) * 160, 60 + Math.random() * 30, T);
+    xmasNextBurst = T + 18 + Math.random() * 30;
+  }
+  for (const step of xmasAnims) step(T);
+}
+
 
 // Map edge buoys: ~170 of them, each a post, a cone and a lamp. They are
 // drawn as three instanced meshes (one draw call per part for all buoys,
@@ -10664,10 +11265,23 @@ function viewWant(ship, state, pos, look, up, dt) {
 
 // On the bridge: a wider lens (so your own bow fits in the picture) that can
 // see things as close as 0.8 units (the chairs, the console).
+// Binoculars (game.js binocularGlass): the lens narrows by the magnification.
+function binocularFov(base, glass) {
+  if (!glass) return base;
+  return THREE.MathUtils.RAD2DEG * 2 * Math.atan(Math.tan((THREE.MathUtils.DEG2RAD * base) / 2) / glass.zoom);
+}
+
 function setBridgeLens(on) {
   const near = on || closeLens ? 0.8 : 5; // close enough for the console, chairs and deck gear, far enough that the depth buffer stays steady
-  const fov = on ? 58 : 42;
-  for (const cam of [camera, camera2]) {
+  const base = on ? 58 : 42;
+  // Full screen shows whichever captain has the glass up; in split screen each half has its own.
+  const glass1 = splitShown ? binocularGlass("p1") : binocularGlass("p1") || binocularGlass("p2");
+  const lenses = [
+    [camera, glass1],
+    [camera2, binocularGlass("p2")]
+  ];
+  for (const [cam, glass] of lenses) {
+    const fov = binocularFov(base, glass);
     if (cam.near === near && cam.fov === fov) continue;
     cam.near = near;
     cam.fov = fov;
@@ -11134,6 +11748,10 @@ function updateCamera(dt) {
     chase.angle = null;
   }
   setBridgeLens(!!target && game.settings.cameraView === "bridge" && humanShips().some((s) => !s.capsized));
+  // Binoculars: night vision shows the view in infra-red (style.css), and Harbour B is kept out of the glass until sighted.
+  const glass = binocularGlass("p1") || binocularGlass("p2");
+  canvas3d.classList.toggle("night-vision", !!glass && glass.stage === 2);
+  if (harbourBRoot) harbourBRoot.visible = !glass || harbourBSighted();
   sky.cloudHeight += (cloudTarget - sky.cloudHeight) * (1 - Math.exp(-dt * 1.5));
   if (!target) wantUp.copy(WORLD_UP);
   camPos.lerp(wantPos, k);
@@ -12318,6 +12936,7 @@ function renderFrame(dt) {
   for (const beam of lighthouseBeams) beam.rotation.y += dt * 0.6;
   updateHarbourCars(dt);
   updateOldPorts(dt);
+  updateChristmas();
   updateBuoys();
   updateMissionScene();
 
@@ -15151,125 +15770,1313 @@ function modelShapes(data) {
 // be hidden from inside it.
 let tugModel = null; // { parts, material }
 
-// ---- The story's opening (story.js): the seawall out in the sea, with the camera
-// on it. The ships are hidden while it plays and shown again after.
-let storyModel = null; // { parts, material }
-const STORY_AT = new THREE.Vector3(-5200, 0, 3400); // out at sea, away from both harbours
-const STORY_SCALE = 10; // model units to world units
-const storyRoot = new THREE.Group();
-storyRoot.position.copy(STORY_AT);
-storyRoot.scale.setScalar(STORY_SCALE);
+// ---- The story's opening (story.js): two boys sitting on Harbour A's
+// breakwater at the sea-side edge of its walkway, the wall running back to the
+// town behind them. The ships and Harbour B are hidden while it plays (Harbour
+// B is never shown before it is found) and shown again after.
+const STORY_M = 1 / 3; // metres to world units (1 unit is about 3 m)
+const STORY_SEAT = { a: BASIN + 2.5, b: 110 }; // the walkway's sea-side edge, partway out along the breakwater
+const storyRoot = new THREE.Group(); // the scene's frame, in metres (see story.js)
 storyRoot.visible = false;
 scene.add(storyRoot);
 let storyBuilt = false;
 let storyHidden = [];
-let storySpeaker = null; // who spoke last, so the figure keeps its pose until the next line
+const storyLens = { saved: false, near: 0, far: 0, fov: 0, normalBias: 0 };
+const storyCast = {}; // who -> person (makePerson)
+let storyGame = null; // Marco's handheld game
+let storyShip = null; // the ship far out
+let storySeaY = 0; // the sea's height in the scene frame
+let storyClock = 0;
+// The opening is at sunset: the sun low over the sea in front of the boys.
+const STORY_SUN = new THREE.Vector3(0.6, 0.045, 1).normalize(); // scene frame: just over the open sea
+const STORY_SKY = { horizon: new THREE.Color().setRGB(3.0, 1.15, 0.35), low: new THREE.Color().setRGB(1.45, 0.6, 0.42), zenith: new THREE.Color().setRGB(0.22, 0.2, 0.44) };
+const STORY_SHIP_AT = (t) => [180 + 4 * t, 0, 650]; // metres, scene frame (story.js aims its shots at her)
 
-async function loadStoryModel() {
-  storyModel = await loadModel("seawall");
-}
-
-// The two boys of the opening, full body. Each figure is five parts (see
-// tools/figures_model.py), so the head and an arm can turn about their joints.
-const FIGURE_PARTS = ["torso", "head", "arm_l", "arm_r", "legs"];
-const FIGURE_JOINTS = { torso: [0, 0, 0], legs: [0, 0, 0], head: [0, 4.8, 0], arm_l: [0.6, 4.5, 0], arm_r: [-0.6, 4.5, 0] };
-const FIGURE_AT = {
-  Marco: { x: -3, z: -1.2, model: "figure_marco" }, // on the left, on the wall's top
-  John: { x: 3, z: -1.2, model: "figure_john" } // on the right
+// ---- People built in code: a skinned body on a skeleton, so shoulders,
+// elbows, wrists, every finger joint, the jaw, the eyes and the eyelids move.
+// Metres. Rest pose: standing, arms hanging, facing +z, the person's left at +x.
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const sstep = (a, b, x) => {
+  const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
 };
-const WALL_TOP = 3.8; // the coping's top, in model units
-const storyFigures = {}; // who -> { joints, at, raise, yaw }
-let figureModels = {};
+const gauss = (dx, dy, sx, sy) => Math.exp(-0.5 * ((dx * dx) / (sx * sx) + (dy * dy) / (sy * sy)));
 
-async function loadFigureModels() {
-  figureModels = {
-    figure_john: await loadModel("figure_john"),
-    figure_marco: await loadModel("figure_marco")
-  };
+function figHash(x, y, z) {
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return s - Math.floor(s);
 }
 
-function buildFigures() {
-  for (const [who, at] of Object.entries(FIGURE_AT)) {
-    const model = figureModels[at.model];
-    if (!model) continue;
-    const material = model.material.clone();
-    const group = new THREE.Group();
-    group.position.set(at.x, WALL_TOP, at.z);
-    const joints = {};
-    model.parts.forEach((geometry, i) => {
-      const name = FIGURE_PARTS[i];
-      const [px, py, pz] = FIGURE_JOINTS[name];
-      const shaped = geometry.clone();
-      shaped.translate(-px, -py, -pz); // the geometry turns about its joint
-      const part = mesh(shaped, material);
-      part.raycast = () => {};
-      const joint = new THREE.Group();
-      joint.position.set(px, py, pz);
-      joint.add(part);
-      group.add(joint);
-      joints[name] = joint;
+// Smooth value noise, 0..1.
+function noise3(x, y, z) {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const zi = Math.floor(z);
+  const f = (t) => t * t * (3 - 2 * t);
+  const u = f(x - xi);
+  const v = f(y - yi);
+  const w = f(z - zi);
+  const l = (a, b, t) => a + (b - a) * t;
+  const h = (i, j, k) => figHash(xi + i, yi + j, zi + k);
+  return l(l(l(h(0, 0, 0), h(1, 0, 0), u), l(h(0, 1, 0), h(1, 1, 0), u), v), l(l(h(0, 0, 1), h(1, 0, 1), u), l(h(0, 1, 1), h(1, 1, 1), u), v), w);
+}
+
+const HEAD_C = V3(0, 1.555, 0.012); // the middle of the skull
+const FINGERS = [
+  // name, knuckle (MCP) y and z from the wrist, spread, phalanx lengths, radius
+  ["index", -0.08, 0.024, 0.07, [0.038, 0.023, 0.018], 0.0078],
+  ["middle", -0.083, 0.0065, 0.015, [0.043, 0.027, 0.02], 0.0081],
+  ["ring", -0.08, -0.011, -0.04, [0.04, 0.025, 0.019], 0.0075],
+  ["pinky", -0.072, -0.027, -0.1, [0.031, 0.019, 0.016], 0.0065]
+];
+const THUMB = { from: [-0.006, -0.012, 0.02], dir: [-0.32, -0.7, 0.64], len: [0.04, 0.029, 0.024], r: 0.0095 };
+
+// The skeleton's joints in the rest pose: [name, parent, position].
+function bodyJoints() {
+  const J = [];
+  const add = (name, parent, p) => J.push([name, parent, p]);
+  add("hips", null, V3(0, 0.93, 0));
+  add("spine", "hips", V3(0, 1.04, -0.012));
+  add("chest", "spine", V3(0, 1.2, -0.015));
+  add("neck", "chest", V3(0, 1.405, -0.02));
+  add("head", "neck", V3(0, 1.49, -0.005));
+  add("jaw", "head", V3(0, 1.538, -0.004));
+  for (const s of [1, -1]) {
+    const S = s > 0 ? "L" : "R";
+    const eye = V3(s * 0.031, HEAD_C.y + 0.012, HEAD_C.z + 0.069);
+    add("eye" + S, "head", eye);
+    add("lid" + S, "head", eye.clone());
+    add("lowLid" + S, "head", eye.clone());
+    add("clav" + S, "chest", V3(s * 0.02, 1.37, -0.012));
+    add("arm" + S, "clav" + S, V3(s * 0.155, 1.355, -0.014));
+    add("fore" + S, "arm" + S, V3(s * 0.18, 1.07, -0.032));
+    const wrist = V3(s * 0.19, 0.825, -0.006);
+    add("hand" + S, "fore" + S, wrist);
+    for (const [name, y, z, spread, len] of FINGERS) {
+      const dir = V3(0, -1, spread).normalize();
+      let at = wrist.clone().add(V3(0, y, z));
+      let parent = "hand" + S;
+      len.forEach((l, k) => {
+        add(name + (k + 1) + S, parent, at.clone());
+        parent = name + (k + 1) + S;
+        at = at.clone().addScaledVector(dir, l);
+      });
+      add(name + "Tip" + S, parent, at);
+    }
+    const tdir = V3(s * THUMB.dir[0], THUMB.dir[1], THUMB.dir[2]).normalize();
+    let at = wrist.clone().add(V3(s * THUMB.from[0], THUMB.from[1], THUMB.from[2]));
+    let parent = "hand" + S;
+    THUMB.len.forEach((l, k) => {
+      add("thumb" + (k + 1) + S, parent, at.clone());
+      parent = "thumb" + (k + 1) + S;
+      at = at.clone().addScaledVector(tdir, l);
     });
-    storyRoot.add(group);
-    storyFigures[who] = { joints, at, raise: 0, yaw: 0 };
+    add("thumbTip" + S, parent, at);
+    add("thigh" + S, "hips", V3(s * 0.088, 0.885, 0));
+    add("shin" + S, "thigh" + S, V3(s * 0.092, 0.475, 0.012));
+    add("foot" + S, "shin" + S, V3(s * 0.094, 0.075, -0.008));
+  }
+  return J;
+}
+
+// A part of the body being built: vertices with colour, texture place and the
+// bones (and how much of each) that carry them.
+function partBuilder() {
+  return { pos: [], uv: [], col: [], skin: [], idx: [], seams: [] };
+}
+
+// A grid of rows x cols quads; fn(r, c) gives { p, u, v, col, w } for each
+// corner. Column 0 and column `cols` are the same place (the seam).
+function grid(b, rows, cols, fn) {
+  const base = b.pos.length / 3;
+  for (let r = 0; r <= rows; r += 1) {
+    for (let c = 0; c <= cols; c += 1) {
+      const q = fn(r, c);
+      b.pos.push(q.p.x, q.p.y, q.p.z);
+      b.uv.push(q.u || 0, q.v || 0);
+      b.col.push(q.col[0], q.col[1], q.col[2]);
+      b.skin.push(q.w);
+    }
+    b.seams.push([base + r * (cols + 1), base + r * (cols + 1) + cols]);
+  }
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const a = base + r * (cols + 1) + c;
+      const n = a + cols + 1;
+      b.idx.push(a, a + 1, n, a + 1, n + 1, n);
+    }
   }
 }
 
-// Each frame: whoever is speaking raises an arm and turns to the other; the other stands.
-function animateFigures(dt, speaking) {
-  for (const [who, figure] of Object.entries(storyFigures)) {
-    const other = Object.keys(FIGURE_AT).find((name) => name !== who);
-    const towards = Math.sign(FIGURE_AT[other].x - figure.at.x) * 0.45;
-    const raiseTo = speaking === who ? -1.3 : 0;
-    const yawTo = speaking === who ? towards : 0;
-    const k = Math.min(1, dt * 5);
-    figure.raise += (raiseTo - figure.raise) * k;
-    figure.yaw += (yawTo - figure.yaw) * k;
-    figure.joints.arm_l.rotation.x = figure.raise;
-    figure.joints.head.rotation.y = figure.yaw;
+// Two axes across a run going along `dir`: u (from the hint) and v, with u x v = dir.
+function crossAxes(dir, hint) {
+  const d = dir.clone().normalize();
+  const u = hint.clone().addScaledVector(d, -hint.dot(d)).normalize();
+  const v = new THREE.Vector3().crossVectors(d, u);
+  return { u, v };
+}
+
+// A tube through rings: { c, u, v, rx, ry, w } (w: [[bone, weight], ...] or a
+// function of the point). `shape(cos, sin)` can push the outline in or out.
+function loft(b, rings, cols, colour, shape) {
+  const lengths = [0];
+  for (let k = 1; k < rings.length; k += 1) lengths.push(lengths[k - 1] + rings[k].c.distanceTo(rings[k - 1].c));
+  const flat = (r) => Math.PI * (r.rx + r.ry);
+  grid(b, rings.length - 1, cols, (r, c) => {
+    const ring = rings[r];
+    const a = (c / cols) * Math.PI * 2;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const pe = ring.p || 2;
+    const m = Math.pow(Math.pow(Math.abs(ca), pe) + Math.pow(Math.abs(sa), pe), -1 / pe) * (shape ? shape(ca, sa, ring) : 1);
+    const p = ring.c.clone().addScaledVector(ring.u, ca * m * ring.rx).addScaledVector(ring.v, sa * m * ring.ry);
+    const w = typeof ring.w === "function" ? ring.w(p) : ring.w;
+    return { p, u: (c / cols) * flat(ring) * 2, v: lengths[r], col: typeof colour === "function" ? colour(p, ca, sa, ring) : colour, w };
+  });
+}
+
+// Rings along a run of joints: stops = [[distance along, radius x, radius y, weights], ...].
+function ringsAlong(points, hint, stops, p) {
+  const segs = [];
+  let total = 0;
+  for (let k = 1; k < points.length; k += 1) {
+    const l = points[k].distanceTo(points[k - 1]);
+    segs.push({ a: points[k - 1], b: points[k], from: total, l });
+    total += l;
+  }
+  return stops.map(([d, rx, ry, w]) => {
+    const dd = d < 0 ? total + d : d;
+    const s = segs.find((q) => dd <= q.from + q.l) || segs[segs.length - 1];
+    const dir = s.b.clone().sub(s.a).normalize();
+    const c = s.a.clone().addScaledVector(dir, dd - s.from);
+    return { c, ...crossAxes(dir, hint), rx, ry, w, p };
+  });
+}
+
+// A deformed sphere in a basis: X across, Y up, Z out (the seam at -Z).
+function blob(b, c, basis, radii, rows, cols, colour, w, shape) {
+  grid(b, rows, cols, (r, k) => {
+    const lat = Math.PI / 2 - (Math.PI * r) / rows;
+    const lon = (Math.PI * 2 * k) / cols;
+    const X = Math.cos(lat) * Math.sin(lon);
+    const Y = Math.sin(lat);
+    const Z = -Math.cos(lat) * Math.cos(lon);
+    let q = V3(X * radii[0], Y * radii[1], Z * radii[2]);
+    if (shape) q = shape(q, X, Y, Z);
+    const p = c.clone().addScaledVector(basis[0], q.x).addScaledVector(basis[1], q.y).addScaledVector(basis[2], q.z);
+    return { p, u: k / cols, v: r / rows, col: typeof colour === "function" ? colour(q, X, Y, Z) : colour, w: typeof w === "function" ? w(q, p) : w };
+  });
+}
+
+// Weights that pass from bone to bone along a height: stops = [[y, bone], ...].
+function weightsByHeight(y, stops) {
+  if (y >= stops[0][0]) return [[stops[0][1], 1]];
+  for (let k = 1; k < stops.length; k += 1) {
+    if (y >= stops[k][0]) {
+      const t = (y - stops[k][0]) / (stops[k - 1][0] - stops[k][0]);
+      return [[stops[k - 1][1], t], [stops[k][1], 1 - t]];
+    }
+  }
+  return [[stops[stops.length - 1][1], 1]];
+}
+
+// The finished part: a skinned mesh on the person's skeleton.
+function finishPart(b, material, person) {
+  const g = new THREE.BufferGeometry();
+  const n = b.pos.length / 3;
+  const si = new Uint16Array(n * 4);
+  const sw = new Float32Array(n * 4);
+  b.skin.forEach((list, i) => {
+    const sum = {};
+    for (const [name, w] of list) if (w > 0.001) sum[name] = (sum[name] || 0) + w;
+    const top = Object.entries(sum).sort((x, y) => y[1] - x[1]).slice(0, 4);
+    const total = top.reduce((a, e) => a + e[1], 0) || 1;
+    top.forEach(([name, w], k) => {
+      si[i * 4 + k] = person.boneIndex[name];
+      sw[i * 4 + k] = w / total;
+    });
+  });
+  g.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(b.uv, 2));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(b.col, 3));
+  g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(sw, 4));
+  g.setIndex(b.idx);
+  g.computeVertexNormals();
+  const nor = g.attributes.normal;
+  for (const [i, j] of b.seams) {
+    const x = nor.getX(i) + nor.getX(j);
+    const y = nor.getY(i) + nor.getY(j);
+    const z = nor.getZ(i) + nor.getZ(j);
+    const l = Math.hypot(x, y, z) || 1;
+    nor.setXYZ(i, x / l, y / l, z / l);
+    nor.setXYZ(j, x / l, y / l, z / l);
+  }
+  const m = new THREE.SkinnedMesh(g, material);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  m.frustumCulled = false;
+  m.raycast = () => {};
+  person.group.add(m);
+  m.bind(person.skeleton, m.matrixWorld);
+  return m;
+}
+
+const rgb = (hex, k = 1) => {
+  const c = new THREE.Color(hex);
+  return [c.r * k, c.g * k, c.b * k];
+};
+const mixRgb = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+// Cloth pictures made from a height field: colour and bumps (normal map), in
+// tiles of `size` metres.
+function clothMaps(kind, colour) {
+  const N = 128;
+  const height = new Float32Array(N * N);
+  for (let y = 0; y < N; y += 1) {
+    for (let x = 0; x < N; x += 1) {
+      let h = 0;
+      const n = noise3(x * 0.21, y * 0.21, 3.1) * 0.25 + figHash(x, y, 7) * 0.08;
+      if (kind === "knit") {
+        // columns of V-shaped stitches
+        const col = (x % 8) / 8;
+        const row = ((y + (col < 0.5 ? col : 1 - col) * 8) % 8) / 8;
+        h = Math.sin(col * Math.PI) * (0.6 + 0.4 * Math.sin(row * Math.PI)) + n;
+      } else if (kind === "denim") {
+        h = 0.5 + 0.5 * Math.sin(((x + y * 2) / N) * Math.PI * 2 * 24) + n * 1.4;
+      } else if (kind === "wool") {
+        h = 0.5 + 0.5 * Math.sin(((x + y) / N) * Math.PI * 2 * 32) * 0.4 + n * 2;
+      } else if (kind === "nylon") {
+        h = noise3(x * 0.05, y * 0.05, 1.3) * 1.2 + noise3(x * 0.15, y * 0.15, 4) * 0.3;
+      } else {
+        h = n * 2;
+      }
+      height[y * N + x] = h;
+    }
+  }
+  const make = (paint) => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = N;
+    const g = cv.getContext("2d");
+    const img = g.createImageData(N, N);
+    for (let i = 0; i < N * N; i += 1) {
+      const px = paint(i % N, Math.floor(i / N));
+      img.data.set([px[0], px[1], px[2], 255], i * 4);
+    }
+    g.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    return t;
+  };
+  const base = new THREE.Color(colour);
+  const at = (x, y) => height[((y + N) % N) * N + ((x + N) % N)];
+  const map = make((x, y) => {
+    const h = at(x, y);
+    const k = 0.8 + 0.28 * Math.min(1, h);
+    const fade = kind === "denim" ? (figHash(x, y, 2) > 0.7 ? 1.25 : 1) : 1;
+    return [base.r, base.g, base.b].map((v) => Math.min(255, Math.pow(v, 1 / 2.2) * 255 * k * fade));
+  });
+  map.colorSpace = THREE.SRGBColorSpace;
+  const strength = kind === "nylon" ? 1.5 : 4;
+  const normalMap = make((x, y) => {
+    const dx = (at(x + 1, y) - at(x - 1, y)) * strength;
+    const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
+    const l = Math.hypot(dx, dy, 1);
+    return [((-dx / l) * 0.5 + 0.5) * 255, ((-dy / l) * 0.5 + 0.5) * 255, ((1 / l) * 0.5 + 0.5) * 255];
+  });
+  return { map, normalMap };
+}
+
+function clothMaterial(kind, colour, tile, extra = {}) {
+  const { map, normalMap } = clothMaps(kind, colour);
+  map.repeat.set(1 / tile, 1 / tile);
+  normalMap.repeat.set(1 / tile, 1 / tile);
+  return new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.92, metalness: 0, side: THREE.DoubleSide, ...extra });
+}
+
+// The skull and face as one surface (lat, lon on a sphere; lon 0 at the back),
+// in rest-pose space. Shared by the skin and the hair that lies on it.
+function headPoint(lat, lon, face) {
+  const X = Math.cos(lat) * Math.sin(lon);
+  const Y = Math.sin(lat);
+  const Z = -Math.cos(lat) * Math.cos(lon);
+  let x = X * 0.074 * face.w;
+  const y = Y * 0.112;
+  let z = Z * 0.094;
+  const low = sstep(0, -1, Y);
+  x *= 1 - 0.12 * low;
+  if (Z < 0) z *= (1 - 0.3 * sstep(-0.15, -0.85, Y)) * (1 + 0.05 * Math.max(0, Y));
+  if (z > 0.075) z = 0.075 + (z - 0.075) * 0.6; // the face is flatter than a ball
+  const front = sstep(0.3, 0.8, Z);
+  const ax = Math.abs(x);
+  let dz = 0;
+  dz -= 0.0105 * gauss(ax - 0.031, y - 0.012, 0.0145, 0.0105); // eye sockets
+  dz += 0.0045 * gauss(ax - 0.03, y - 0.034, 0.022, 0.0075); // brow ridge
+  dz += 0.002 * gauss(x, y - 0.03, 0.01, 0.01);
+  const t = THREE.MathUtils.clamp((0.022 - y) / 0.048, 0, 1); // nose: bridge to tip
+  let nose = (0.004 + 0.019 * Math.pow(t, 1.4)) * face.nose;
+  if (y < -0.026) nose *= Math.exp(-Math.pow((y + 0.026) / 0.0055, 2));
+  if (y > 0.022) nose *= Math.exp(-Math.pow((y - 0.022) / 0.008, 2));
+  const nw = 0.0065 + 0.0065 * t;
+  dz += nose * Math.exp(-(x * x) / (2 * nw * nw));
+  dz += 0.0075 * face.nose * gauss(ax - 0.0125, y + 0.029, 0.0055, 0.006); // nostril wings
+  dz -= 0.002 * gauss(ax - 0.0065, y + 0.0345, 0.003, 0.002);
+  dz += 0.0055 * gauss(x, y + 0.046, 0.017, 0.0055); // upper lip
+  dz -= 0.0012 * gauss(x, y + 0.041, 0.0025, 0.004); // the groove above it
+  dz += 0.0062 * gauss(x, y + 0.0605, 0.0145, 0.0048); // lower lip
+  dz -= 0.003 * gauss(x, y - mouthLine(x), 0.02, 0.0016);
+  dz -= 0.0028 * gauss(x, y + 0.0715, 0.015, 0.0035);
+  dz += 0.009 * face.chin * gauss(x, y + 0.088, 0.017, 0.012); // chin
+  dz += 0.0055 * gauss(ax - 0.048, y + 0.004, 0.014, 0.012); // cheekbones
+  z += dz * front;
+  x += Math.sign(x) * 0.004 * gauss(ax - 0.055, y + 0.01, 0.015, 0.02) * front;
+  return V3(HEAD_C.x + x, HEAD_C.y + y, HEAD_C.z + z);
+}
+
+// The line where the lips meet (y, from the skull's middle), a little up at the corners.
+function mouthLine(x) {
+  return -0.053 + 0.0018 * Math.pow(Math.min(1, Math.abs(x) / 0.024), 2);
+}
+
+function headLatLon(x, y) {
+  const lat = Math.asin(THREE.MathUtils.clamp(y / 0.112, -1, 1));
+  const lon = Math.PI - Math.asin(THREE.MathUtils.clamp(x / (0.074 * Math.cos(lat)), -1, 1));
+  return [lat, lon];
+}
+
+// How far down the hair comes at each lon (degrees from the front): [lon, lat].
+const HAIRLINES = {
+  short: [[0, 0.74], [25, 0.7], [50, 0.52], [70, 0.2], [84, 0.06], [96, 0.3], [112, 0.3], [126, 0.02], [150, -0.4], [180, -0.52]],
+  long: [[0, 0.5], [20, 0.48], [42, 0.42], [62, 0.2], [80, 0.12], [96, 0.16], [118, -0.05], [150, -0.62], [180, -0.72]]
+};
+
+function hairlineAt(style, lonDeg) {
+  const pts = HAIRLINES[style];
+  const d = Math.abs(((lonDeg + 540) % 360) - 180); // 0 front, 180 back, both sides alike
+  for (let k = 1; k < pts.length; k += 1) {
+    if (d <= pts[k][0]) {
+      const t = sstep(pts[k - 1][0], pts[k][0], d);
+      return pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t;
+    }
+  }
+  return pts[pts.length - 1][1];
+}
+
+// One person: skeleton, skin, face, hair and clothes.
+function makePerson(spec) {
+  const group = new THREE.Group();
+  const bones = {};
+  const rest = {};
+  const list = [];
+  for (const [name, parent, p] of bodyJoints()) {
+    const bone = new THREE.Bone();
+    bone.name = name;
+    rest[name] = p;
+    bone.position.copy(parent ? p.clone().sub(rest[parent]) : p);
+    if (parent) bones[parent].add(bone);
+    else group.add(bone);
+    bones[name] = bone;
+    list.push(bone);
+  }
+  group.updateMatrixWorld(true);
+  const skeleton = new THREE.Skeleton(list);
+  const person = { spec, group, bones, rest, skeleton, boneIndex: Object.fromEntries(list.map((b, i) => [b.name, i])), blinkAt: 1 + Math.random() * 2, blink: 0 };
+  const face = spec.face;
+  const skinC = rgb(spec.skin);
+
+  // ---- skin: head, neck, ears, hands, eyelids
+  const skin = partBuilder();
+  const lipC = mixRgb(skinC, rgb(0xa8544e), 0.55);
+  const mouthC = rgb(0x2a0c0c);
+  const headWeight = (p) => {
+    const x = p.x - HEAD_C.x;
+    const y = p.y - HEAD_C.y;
+    const z = p.z - HEAD_C.z;
+    const half = 0.0026 + 0.012 * sstep(0.018, 0.032, Math.abs(x));
+    const jaw = sstep(mouthLine(x) + half, mouthLine(x) - half, y) * sstep(-0.03, 0.02, z);
+    const neck = sstep(-0.07, -0.12, y) * sstep(0.02, -0.04, z) * 0.6;
+    return [["head", 1 - jaw - neck], ["jaw", jaw], ["neck", neck]];
+  };
+  const faceColour = (p) => {
+    const x = p.x - HEAD_C.x;
+    const y = p.y - HEAD_C.y;
+    const z = p.z - HEAD_C.z;
+    const ax = Math.abs(x);
+    let c = skinC.slice();
+    const mottle = (noise3(p.x * 160, p.y * 160, p.z * 160) - 0.5) * 0.06;
+    c = c.map((v) => v * (1 + mottle));
+    c = mixRgb(c, rgb(0xd0705e), 0.22 * gauss(ax - 0.045, y + 0.022, 0.016, 0.014) * sstep(0.02, 0.06, z)); // cheeks
+    c = mixRgb(c, rgb(0xc77a66), 0.18 * gauss(x, y + 0.028, 0.012, 0.008) * sstep(0.05, 0.09, z)); // nose tip
+    c = mixRgb(c, skinC.map((v) => v * 0.78), 0.4 * gauss(ax - 0.031, y - 0.008, 0.014, 0.008)); // round the eyes
+    const ml = mouthLine(x);
+    const corner = sstep(0.026, 0.02, ax);
+    const lips = corner * (sstep(ml + 0.0085, ml + 0.006, y) * sstep(ml - 0.0005, ml + 0.0005, y) + sstep(ml - 0.0095, ml - 0.007, y) * sstep(ml + 0.0005, ml - 0.0005, y));
+    c = mixRgb(c, lipC, lips * sstep(0.04, 0.07, z));
+    const seam = corner * Math.exp(-Math.pow((y - ml) / 0.0016, 2)) * sstep(0.04, 0.07, z);
+    c = mixRgb(c, mouthC, Math.min(1, seam * 1.3));
+    return c;
+  };
+  grid(skin, 150, 128, (r, k) => {
+    const lat = Math.PI / 2 - (Math.PI * r) / 150;
+    const lon = (Math.PI * 2 * k) / 128;
+    const p = headPoint(lat, lon, face);
+    return { p, col: faceColour(p), w: headWeight(p) };
+  });
+  // neck
+  loft(skin, [
+    { c: V3(0, 1.37, -0.026), ...crossAxes(V3(0, 1, 0), V3(1, 0, 0)), rx: 0.058, ry: 0.054, w: [["chest", 1]] },
+    { c: V3(0, 1.41, -0.024), ...crossAxes(V3(0, 1, 0), V3(1, 0, 0)), rx: 0.054, ry: 0.051, w: [["chest", 0.4], ["neck", 0.6]] },
+    { c: V3(0, 1.45, -0.02), ...crossAxes(V3(0, 1, 0), V3(1, 0, 0)), rx: 0.05, ry: 0.048, w: [["neck", 1]] },
+    { c: V3(0, 1.49, -0.014), ...crossAxes(V3(0, 1, 0), V3(1, 0, 0)), rx: 0.049, ry: 0.049, w: [["neck", 0.4], ["head", 0.6]] },
+    { c: V3(0, 1.53, -0.01), ...crossAxes(V3(0, 1, 0), V3(1, 0, 0)), rx: 0.046, ry: 0.046, w: [["head", 1]] }
+  ], 32, skinC);
+  // ears
+  for (const s of [1, -1]) {
+    const c = V3(s * (0.071 * face.w), HEAD_C.y + 0.003, HEAD_C.z - 0.014);
+    const basis = [V3(0, 0, -s).normalize(), V3(0, 1, 0.12).normalize(), V3(s, 0, 0.25).normalize()];
+    blob(skin, c, basis, [0.017, 0.029, 0.009], 18, 20, (q) => mixRgb(skinC, rgb(0xc06a5a), 0.25 + 0.2 * sstep(0, 0.008, q.z)), [["head", 1]], (q, X, Y, Z) => {
+      if (Z > 0) q.z -= 0.006 * gauss(X * 0.017, Y * 0.029 + 0.003, 0.008, 0.012); // the hollow
+      if (Y < -0.5) q.x *= 0.8;
+      return q;
+    });
+  }
+  // eyelids: an upper and a lower lid just in front of each eye, with lashes on the edge
+  const lashC = rgb(spec.hair, 0.6);
+  for (const S of ["L", "R"]) {
+    const c = rest["eye" + S];
+    const basis = [V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1)];
+    const lid = (top, bone) => {
+      const edge = top ? 0.2 : -0.3;
+      grid(skin, 10, 40, (r, k) => {
+        const u = r / 10;
+        const lat = top ? Math.PI / 2 - (Math.PI / 2 - edge) * u : edge - (edge + Math.PI / 2) * (1 - u);
+        const lon = (Math.PI * 2 * k) / 40;
+        const rim = top ? r >= 9 : r <= 1;
+        const rad = 0.0127 + (rim ? 0.0011 : 0);
+        const X = Math.cos(lat) * Math.sin(lon);
+        const Y = Math.sin(lat);
+        const Z = -Math.cos(lat) * Math.cos(lon);
+        const p = c.clone().addScaledVector(basis[0], X * rad).addScaledVector(basis[1], Y * rad).addScaledVector(basis[2], Z * rad);
+        return { p, col: rim ? lashC : mixRgb(skinC, rgb(0xb07060), 0.15), w: [[bone, 1]] };
+      });
+    };
+    lid(true, "lid" + S);
+    lid(false, "lowLid" + S);
+  }
+  // hands: palm, four fingers and the thumb, with nails
+  const nailC = mixRgb(skinC, rgb(0xf2d7cf), 0.55);
+  for (const s of [1, -1]) {
+    const S = s > 0 ? "L" : "R";
+    const H = rest["hand" + S];
+    const dP = rest["middle1" + S].clone().sub(H).normalize();
+    const across = V3(0, 0, 1);
+    const at = (d) => H.clone().addScaledVector(dP, d);
+    const ax = crossAxes(dP, across);
+    const palmSide = (sa) => (s > 0 ? sa > 0 : sa < 0); // v is -x: the left palm faces -x
+    const ring = (d, rx, ry, w) => ({ c: at(d), ...ax, rx, ry, w });
+    loft(skin, [
+      ring(-0.05, 0.024, 0.02, [["fore" + S, 1]]),
+      ring(-0.015, 0.025, 0.019, [["fore" + S, 0.7], ["hand" + S, 0.3]]),
+      ring(0.005, 0.027, 0.0175, [["fore" + S, 0.3], ["hand" + S, 0.7]]),
+      ring(0.025, 0.031, 0.0155, [["hand" + S, 1]]),
+      ring(0.05, 0.035, 0.015, [["hand" + S, 1]]),
+      ring(0.07, 0.0368, 0.0142, [["hand" + S, 1]]),
+      ring(0.082, 0.036, 0.0125, [["hand" + S, 1]]),
+      ring(0.089, 0.03, 0.009, [["hand" + S, 1]]),
+      ring(0.093, 0.016, 0.005, [["hand" + S, 1]]),
+      ring(0.095, 0.002, 0.002, [["hand" + S, 1]])
+    ], 28, (p) => skinC.map((v) => v * (1 + (noise3(p.x * 300, p.y * 300, p.z * 300) - 0.5) * 0.05)), (ca, sa) => (palmSide(sa) ? 0.82 : 1));
+    for (const [name, , , , len, r0] of FINGERS) {
+      const pts = [1, 2, 3].map((k) => rest[name + k + S]).concat([rest[name + "Tip" + S]]);
+      const dir = pts[1].clone().sub(pts[0]).normalize();
+      const start = pts[0].clone().addScaledVector(dir, -0.012);
+      const L = len.reduce((a, b) => a + b, 0);
+      const b1 = name + "1" + S;
+      const b2 = name + "2" + S;
+      const b3 = name + "3" + S;
+      const l1 = len[0];
+      const l2 = l1 + len[1];
+      const rings = ringsAlong([start, ...pts], across, [
+        [0, r0 * 1.15, r0 * 0.95, [["hand" + S, 1]]],
+        [0.012, r0 * 1.08, r0 * 0.98, [["hand" + S, 0.5], [b1, 0.5]]],
+        [0.012 + l1 * 0.35, r0, r0 * 0.9, [[b1, 1]]],
+        [0.012 + l1 * 0.75, r0 * 0.95, r0 * 0.86, [[b1, 1]]],
+        [0.012 + l1, r0 * 0.98, r0 * 0.9, [[b1, 0.5], [b2, 0.5]]],
+        [0.012 + l1 + len[1] * 0.5, r0 * 0.88, r0 * 0.8, [[b2, 1]]],
+        [0.012 + l2, r0 * 0.88, r0 * 0.8, [[b2, 0.5], [b3, 0.5]]],
+        [0.012 + l2 + len[2] * 0.45, r0 * 0.85, r0 * 0.8, [[b3, 1]]],
+        [0.012 + l2 + len[2] * 0.75, r0 * 0.8, r0 * 0.72, [[b3, 1]]],
+        [0.012 + l2 + len[2] * 0.92, r0 * 0.6, r0 * 0.55, [[b3, 1]]],
+        [0.012 + L - 0.001, r0 * 0.25, r0 * 0.25, [[b3, 1]]],
+        [0.012 + L, r0 * 0.02, r0 * 0.02, [[b3, 1]]]
+      ]);
+      loft(skin, rings, 16, (p, ca, sa) => skinC.map((v) => v * (palmSide(sa) ? 1.04 : 0.97)), (ca, sa) => (palmSide(sa) ? 0.9 : 1));
+      // the nail, on the back of the last joint
+      const back = V3(s, 0, 0);
+      const nc = pts[2].clone().addScaledVector(dir, len[2] * 0.62).addScaledVector(back, r0 * 0.72);
+      blob(skin, nc, [V3(0, 0, s), dir, back], [r0 * 0.72, len[2] * 0.36, 0.0011], 6, 12, nailC, [[b3, 1]]);
+    }
+    const tp = [1, 2, 3].map((k) => rest["thumb" + k + S]).concat([rest["thumbTip" + S]]);
+    const tdir = tp[1].clone().sub(tp[0]).normalize();
+    const tHint = V3(0, 0, 1).addScaledVector(tdir, -tdir.z).normalize();
+    const tl = THUMB.len;
+    const r0 = THUMB.r;
+    const tstart = tp[0].clone().addScaledVector(tdir, -0.01);
+    loft(skin, ringsAlong([tstart, ...tp], V3(s, 0, 0), [
+      [0, 0.016, 0.012, [["hand" + S, 1]]],
+      [0.01 + tl[0] * 0.5, 0.0145, 0.0115, [["hand" + S, 0.5], ["thumb1" + S, 0.5]]],
+      [0.01 + tl[0], r0 * 1.1, r0, [["thumb1" + S, 0.5], ["thumb2" + S, 0.5]]],
+      [0.01 + tl[0] + tl[1] * 0.5, r0, r0 * 0.92, [["thumb2" + S, 1]]],
+      [0.01 + tl[0] + tl[1], r0 * 0.95, r0 * 0.88, [["thumb2" + S, 0.5], ["thumb3" + S, 0.5]]],
+      [0.01 + tl[0] + tl[1] + tl[2] * 0.45, r0 * 0.95, r0 * 0.86, [["thumb3" + S, 1]]],
+      [0.01 + tl[0] + tl[1] + tl[2] * 0.8, r0 * 0.78, r0 * 0.7, [["thumb3" + S, 1]]],
+      [0.01 + tl[0] + tl[1] + tl[2] * 0.96, r0 * 0.4, r0 * 0.4, [["thumb3" + S, 1]]],
+      [0.01 + tl[0] + tl[1] + tl[2], r0 * 0.03, r0 * 0.03, [["thumb3" + S, 1]]]
+    ]), 18, skinC);
+    const tnc = tp[2].clone().addScaledVector(tdir, tl[2] * 0.6).addScaledVector(tHint, r0 * 0.75);
+    const tAcross = new THREE.Vector3().crossVectors(tdir, tHint).normalize();
+    blob(skin, tnc, [tAcross, tdir, tHint], [r0 * 0.72, tl[2] * 0.36, 0.0011], 6, 12, nailC, [["thumb3" + S, 1]]);
+  }
+  const skinMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.52, metalness: 0, sheen: 0.35, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xff9a80) });
+  finishPart(skin, skinMat, person);
+
+  // ---- eyes: white, iris and pupil, under a glossy cornea
+  const eyes = partBuilder();
+  const cornea = partBuilder();
+  const irisC = rgb(spec.iris);
+  for (const S of ["L", "R"]) {
+    const c = rest["eye" + S];
+    const basis = [V3(1, 0, 0), V3(0, 1, 0), V3(0, 0, 1)];
+    blob(eyes, c, basis, [0.0115, 0.0115, 0.0115], 28, 36, (q, X, Y, Z) => {
+      const th = Math.acos(THREE.MathUtils.clamp(Z, -1, 1));
+      const lidShade = 1 - 0.45 * sstep(0.05, 0.6, Y) - 0.2 * sstep(-0.2, -0.7, Y); // the lids shade the eye
+      if (th < 0.2) return [0.02, 0.02, 0.02];
+      if (th < 0.55) {
+        const streak = 0.75 + 0.45 * noise3(Math.atan2(Y, X) * 6, th * 20, 1);
+        const rim = sstep(0.46, 0.55, th);
+        return mixRgb(irisC.map((v) => v * streak * lidShade), [0.05, 0.05, 0.06], rim * 0.7);
+      }
+      return mixRgb([0.74, 0.7, 0.66], [0.62, 0.46, 0.44], sstep(0.8, 1.5, th) * 0.6).map((v) => v * lidShade);
+    }, [["eye" + S, 1]]);
+    blob(cornea, c, basis, [0.0119, 0.0119, 0.0119], 16, 24, [1, 1, 1], [["eye" + S, 1]], (q, X, Y, Z) => {
+      if (Z > 0.9) q.multiplyScalar(1 + 0.04 * (Z - 0.9) * 10);
+      return q;
+    });
+  }
+  finishPart(eyes, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 }), person).castShadow = false;
+  const shine = finishPart(cornea, new THREE.MeshPhongMaterial({ color: 0x000000, specular: 0xffffff, shininess: 160, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }), person);
+  shine.castShadow = false;
+
+  // ---- hair and eyebrows
+  const hair = partBuilder();
+  const hairC = rgb(spec.hair);
+  const long = spec.hairStyle === "long";
+  grid(hair, 40, 160, (r, k) => {
+    const lon = (Math.PI * 2 * k) / 160;
+    const lonDeg = ((lon * 180) / Math.PI + 180) % 360; // 0 at the front
+    const jag = long ? (noise3(k * 0.45, 1, 2) - 0.5) * 0.22 + (figHash(k, 3, 1) - 0.5) * 0.06 : (noise3(k * 0.5, 1, 2) - 0.5) * 0.04;
+    const line = hairlineAt(spec.hairStyle, lonDeg) + jag;
+    const u = r / 40;
+    const lat = Math.PI / 2 - (Math.PI / 2 - line) * u;
+    const front = Math.cos(lon - Math.PI); // 1 at the front, -1 at the back
+    const p = headPoint(Math.max(lat, -0.6), lon, face);
+    if (lat < -0.6) p.y += (lat + 0.6) * 0.1; // long hair hangs below the skull
+    const out = p.clone().sub(HEAD_C);
+    out.y *= 0.6;
+    out.normalize();
+    const groove = 0.5 + 0.5 * Math.sin(lon * 90 + noise3(k * 0.2, r * 0.1, 3) * 5);
+    const clump = noise3(p.x * 60, p.y * 60, p.z * 60);
+    let thick = (long ? 0.011 : 0.008) + 0.004 * clump + 0.0022 * groove;
+    if (long) thick += 0.006 * sstep(0.5, 1, u) * (1 - Math.max(0, front)); // fuller as it hangs
+    const fringe = long && front > 0.6;
+    if (!fringe) thick *= 1 - 0.8 * sstep(0.8, 1, u); // thins into the skin at the hairline
+    if (spec.hairStyle === "short") thick += 0.008 * sstep(0.2, 0.9, front) * sstep(0.5, 0.1, u); // swept up at the front
+    if (fringe) p.z += 0.006 * u;
+    p.addScaledVector(out, thick);
+    const shade = 0.7 + 0.45 * groove * (0.6 + 0.4 * clump) - 0.2 * u;
+    return { p, col: hairC.map((v) => v * shade), w: [["head", 1]] };
+  });
+  for (const s of [1, -1]) {
+    const pts = [[0.012, 0.031], [0.024, 0.038], [0.037, 0.04], [0.05, 0.034]].map(([x, y]) => {
+      const [lat, lon] = headLatLon(s * x, y);
+      const p = headPoint(lat, lon, face);
+      return p.add(V3(0, 0, 0.0012));
+    });
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const rings = [];
+    for (let i = 0; i <= 10; i += 1) {
+      const t = i / 10;
+      const c = curve.getPoint(t);
+      const tan = curve.getTangent(t);
+      const w = (0.0042 - 0.0026 * t) * Math.min(1, (i + 1) / 2) * (i === 10 ? 0.3 : 1);
+      rings.push({ c, ...crossAxes(tan, V3(0, 1, 0)), rx: w, ry: 0.0012, w: [["head", 1]] });
+    }
+    loft(hair, rings, 10, hairC.map((v) => v * 0.8));
+  }
+  const hairMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.48, sheen: 0.6, sheenRoughness: 0.35, sheenColor: new THREE.Color(0x8a6a50), side: THREE.DoubleSide });
+  finishPart(hair, hairMat, person);
+
+  // ---- top: a jumper or a jacket, with sleeves
+  const top = partBuilder();
+  const jacket = spec.top === "jacket";
+  const grow = jacket ? 0.005 : 0;
+  const torsoW = (p) => {
+    const w = weightsByHeight(p.y, [[1.42, "neck"], [1.36, "chest"], [1.2, "chest"], [1.04, "spine"], [0.93, "hips"]]);
+    const side = p.x > 0 ? "L" : "R";
+    const arm = sstep(0.1, 0.17, Math.abs(p.x)) * sstep(1.25, 1.35, p.y);
+    return w.map(([b, v]) => [b, v * (1 - arm * 0.7)]).concat([["arm" + side, arm * 0.5], ["clav" + side, arm * 0.2]]);
+  };
+  const up = crossAxes(V3(0, 1, 0), V3(1, 0, 0));
+  const torsoRings = [
+    [0.875, 0.158, 0.113, -0.008], [0.89, 0.156, 0.112, -0.008], [0.95, 0.146, 0.104, -0.01], [1.03, 0.137, 0.098, -0.012],
+    [1.11, 0.144, 0.101, -0.012], [1.19, 0.155, 0.106, -0.012], [1.26, 0.158, 0.106, -0.015], [1.31, 0.157, 0.1, -0.018],
+    [1.35, 0.148, 0.09, -0.02], [1.385, 0.125, 0.077, -0.022], [1.408, 0.095, 0.066, -0.022], [1.425, 0.066, 0.06, -0.022],
+    [jacket ? 1.47 : 1.44, jacket ? 0.07 : 0.062, jacket ? 0.064 : 0.056, -0.02], [jacket ? 1.46 : 1.43, 0.058, 0.052, -0.02]
+  ].map(([y, rx, rz, z]) => ({ c: V3(0, y, z), ...up, rx: rx + grow, ry: rz + grow, w: torsoW, p: 2.4 }));
+  loft(top, torsoRings, 48, [1, 1, 1], (ca, sa) => (sa > 0 ? 1 - 0.05 * sa * sa : 1 + 0.03 * sa * sa));
+  for (const s of [1, -1]) {
+    const S = s > 0 ? "L" : "R";
+    const sh = rest["arm" + S];
+    const el = rest["fore" + S];
+    const wr = rest["hand" + S];
+    const start = sh.clone().add(V3(-s * 0.04, -0.012, 0));
+    const up1 = sh.distanceTo(start);
+    const L1 = el.distanceTo(sh);
+    const L2 = wr.distanceTo(el);
+    const A = "arm" + S;
+    const F = "fore" + S;
+    const g = grow;
+    loft(top, ringsAlong([start, sh, el, wr], V3(0, 0, 1), [
+      [0, 0.042 + g, 0.042 + g, [["chest", 0.6], [A, 0.4]]],
+      [up1, 0.047 + g, 0.046 + g, [[A, 0.75], ["chest", 0.25]]],
+      [up1 + 0.05, 0.047 + g, 0.045 + g, [[A, 1]]],
+      [up1 + 0.12, 0.045 + g, 0.043 + g, [[A, 1]]],
+      [up1 + 0.2, 0.043 + g, 0.041 + g, [[A, 1]]],
+      [up1 + L1 - 0.035, 0.039 + g, 0.038 + g, [[A, 1]]],
+      [up1 + L1, 0.0385 + g, 0.038 + g, [[A, 0.5], [F, 0.5]]],
+      [up1 + L1 + 0.035, 0.039 + g, 0.037 + g, [[F, 1]]],
+      [up1 + L1 + 0.09, 0.04 + g, 0.036 + g, [[F, 1]]],
+      [up1 + L1 + 0.17, 0.034 + g, 0.031 + g, [[F, 1]]],
+      [up1 + L1 + L2 - 0.035, 0.031 + g, 0.029 + g, [[F, 1]]],
+      [up1 + L1 + L2 - 0.012, 0.032 + g, 0.03 + g, [[F, 0.85], ["hand" + S, 0.15]]],
+      [up1 + L1 + L2 - 0.009, 0.027, 0.026, [[F, 0.85], ["hand" + S, 0.15]]],
+      [up1 + L1 + L2 - 0.03, 0.024, 0.023, [[F, 1]]]
+    ], 2), 32, [1, 1, 1]);
+  }
+  const topMat = clothMaterial(jacket ? "nylon" : "knit", spec.topColour, jacket ? 0.12 : 0.04, jacket ? { roughness: 0.55 } : {});
+  finishPart(top, topMat, person);
+  if (jacket) {
+    // the zip down the front of the jacket
+    const frontZ = (y) => {
+      for (let k = 0; k < torsoRings.length - 2; k += 1) {
+        const r0 = torsoRings[k];
+        const r1 = torsoRings[k + 1];
+        if (y >= r0.c.y && y <= r1.c.y) {
+          const e = (y - r0.c.y) / (r1.c.y - r0.c.y);
+          return r0.c.z + r0.ry * 1.03 + (r1.c.z + r1.ry * 1.03 - r0.c.z - r0.ry * 1.03) * e;
+        }
+      }
+      return torsoRings[0].c.z + torsoRings[0].ry * 1.03;
+    };
+    const zip = partBuilder();
+    loft(zip, [0.885, 0.95, 1.03, 1.11, 1.19, 1.26, 1.31, 1.35, 1.385, 1.408, 1.425, 1.46].map((y) => ({ c: V3(0, y, frontZ(y) + 0.0015), ...up, rx: 0.0035, ry: 0.0012, w: torsoW })), 6, rgb(0x2a2a2a));
+    finishPart(zip, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.5 }), person);
+  }
+
+  // ---- trousers: the seat and both legs
+  const legs = partBuilder();
+  const pelvisW = (p) => {
+    const side = p.x > 0 ? "L" : "R";
+    const t = 0.35 * sstep(0.9, 0.8, p.y) * sstep(0.03, 0.09, Math.abs(p.x));
+    return [["hips", 1 - t], ["thigh" + side, t]];
+  };
+  loft(legs, [
+    [1.01, 0.138, 0.095, -0.01], [0.96, 0.15, 0.104, -0.012], [0.91, 0.158, 0.11, -0.016], [0.86, 0.153, 0.108, -0.014],
+    [0.82, 0.13, 0.095, -0.01], [0.795, 0.085, 0.07, -0.005], [0.785, 0.03, 0.03, 0], [0.78, 0.002, 0.002, 0]
+  ].map(([y, rx, rz, z]) => ({ c: V3(0, y, z), ...crossAxes(V3(0, -1, 0), V3(1, 0, 0)), rx, ry: rz, w: pelvisW, p: 2.3 })), 40, [1, 1, 1]);
+  for (const s of [1, -1]) {
+    const S = s > 0 ? "L" : "R";
+    const hp = rest["thigh" + S];
+    const kn = rest["shin" + S];
+    const an = rest["foot" + S];
+    const start = hp.clone().add(V3(-s * 0.02, 0.06, 0));
+    const u0 = hp.distanceTo(start);
+    const L1 = kn.distanceTo(hp);
+    const L2 = an.distanceTo(kn);
+    const T = "thigh" + S;
+    const K = "shin" + S;
+    loft(legs, ringsAlong([start, hp, kn, an], V3(0, 0, 1), [
+      [0, 0.07, 0.07, [["hips", 0.5], [T, 0.5]]],
+      [u0, 0.079, 0.077, [[T, 0.7], ["hips", 0.3]]],
+      [u0 + 0.08, 0.078, 0.076, [[T, 1]]],
+      [u0 + 0.2, 0.069, 0.067, [[T, 1]]],
+      [u0 + 0.32, 0.061, 0.059, [[T, 1]]],
+      [u0 + L1 - 0.04, 0.055, 0.054, [[T, 1]]],
+      [u0 + L1, 0.054, 0.054, [[T, 0.5], [K, 0.5]]],
+      [u0 + L1 + 0.04, 0.053, 0.052, [[K, 1]]],
+      [u0 + L1 + 0.13, 0.055, 0.053, [[K, 1]]],
+      [u0 + L1 + 0.26, 0.05, 0.049, [[K, 1]]],
+      [u0 + L1 + L2 - 0.07, 0.05, 0.049, [[K, 1]]],
+      [u0 + L1 + L2 - 0.045, 0.051, 0.05, [[K, 0.85], ["foot" + S, 0.15]]],
+      [u0 + L1 + L2 - 0.05, 0.045, 0.044, [[K, 1]]]
+    ]), 32, [1, 1, 1]);
+  }
+  finishPart(legs, clothMaterial(spec.trousers, spec.trouserColour, spec.trousers === "denim" ? 0.03 : 0.02), person);
+
+  // ---- shoes
+  const shoes = partBuilder();
+  const soles = partBuilder();
+  for (const s of [1, -1]) {
+    const S = s > 0 ? "L" : "R";
+    const A = rest["foot" + S];
+    const along = crossAxes(V3(0, 0, 1), V3(1, 0, 0));
+    const shoe = [
+      [-0.068, 0.028, 0.03, 0.045], [-0.058, 0.037, 0.045, 0.05], [-0.03, 0.042, 0.054, 0.055], [0, 0.044, 0.054, 0.055],
+      [0.05, 0.046, 0.044, 0.048], [0.1, 0.047, 0.035, 0.04], [0.15, 0.043, 0.027, 0.033], [0.18, 0.035, 0.02, 0.028],
+      [0.195, 0.02, 0.012, 0.024], [0.2, 0.002, 0.002, 0.022]
+    ];
+    const footW = [["foot" + S, 1]];
+    loft(shoes, shoe.map(([z, rx, ry, y]) => ({ c: V3(A.x, y, A.z + z), ...along, rx, ry, w: footW, p: 2.4 })), 28, [1, 1, 1], null);
+    for (let i = shoes.pos.length - 29 * shoe.length * 3; i < shoes.pos.length; i += 3) shoes.pos[i + 1] = Math.max(shoes.pos[i + 1], 0.02);
+    loft(soles, shoe.map(([z, rx, , y]) => ({ c: V3(A.x, 0.011, A.z + z + 0.002), ...along, rx: rx + 0.004, ry: 0.0105, w: footW, p: 3 })), 24, [1, 1, 1], null);
+  }
+  const leather = spec.shoes === "leather";
+  finishPart(shoes, leather ? new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.38, metalness: 0.05 }) : clothMaterial("canvas", 0xeeeeea, 0.02), person);
+  finishPart(soles, new THREE.MeshStandardMaterial({ color: leather ? 0x1a1310 : 0xf4f4f2, roughness: 0.8 }), person);
+  return person;
+}
+
+// ---- Posing: aim bones by their rest-pose frames, with two-bone reaching.
+// The rotation that takes the frame (a1, b1) onto (a2, b2): a is the main axis, b orients it.
+function frameQuat(a1, b1, a2, b2) {
+  const frame = (a, b) => {
+    const x = a.clone().normalize();
+    const z = new THREE.Vector3().crossVectors(x, b).normalize();
+    const y = new THREE.Vector3().crossVectors(z, x);
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  };
+  return frame(a2, b2).multiply(frame(a1, b1).invert());
+}
+
+// A bone's rotation in the person's own space.
+function personQuat(person, bone) {
+  const q = new THREE.Quaternion();
+  for (let b = bone; b && b !== person.group; b = b.parent) q.premultiply(b.quaternion);
+  return q;
+}
+
+function personPos(person, name) {
+  person.group.updateMatrixWorld(true);
+  return person.group.worldToLocal(person.bones[name].getWorldPosition(V3()));
+}
+
+// Sets a bone so that it has rotation `q` in the person's space.
+function setPersonQuat(person, name, q) {
+  const bone = person.bones[name];
+  bone.quaternion.copy(personQuat(person, bone.parent).invert().multiply(q));
+}
+
+// Two-bone reach: the end of `lower` goes to `target`, the middle joint bends towards `pole`.
+function reach(person, upper, lower, end, target, pole, restBend) {
+  const R = person.rest;
+  const S = personPos(person, upper);
+  const L1 = R[lower].distanceTo(R[upper]);
+  const L2 = R[end].distanceTo(R[lower]);
+  const D = target.clone().sub(S);
+  const d = THREE.MathUtils.clamp(D.length(), Math.abs(L1 - L2) + 1e-4, (L1 + L2) * 0.999);
+  const dir = D.normalize();
+  const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, L1 * L1 - along * along));
+  const bend = pole.clone().sub(S);
+  bend.addScaledVector(dir, -bend.dot(dir));
+  if (bend.lengthSq() < 1e-8) bend.copy(restBend);
+  bend.normalize();
+  const E = S.clone().addScaledVector(dir, along).addScaledVector(bend, h);
+  const T = S.clone().addScaledVector(dir, d);
+  const hinge = new THREE.Vector3().crossVectors(dir, bend).normalize();
+  const r1 = R[lower].clone().sub(R[upper]);
+  const r2 = R[end].clone().sub(R[lower]);
+  const q1 = frameQuat(r1, new THREE.Vector3().crossVectors(r1, restBend), E.clone().sub(S), hinge);
+  const q2 = frameQuat(r2, new THREE.Vector3().crossVectors(r2, restBend), T.clone().sub(E), hinge);
+  setPersonQuat(person, upper, q1);
+  person.bones[lower].quaternion.copy(q1.clone().invert().multiply(q2));
+}
+
+// Turns a hand: its fingers point along `dir` and its palm faces `palm` (person space).
+function aimHand(person, S, dir, palm) {
+  const R = person.rest;
+  const restDir = R["middle1" + S].clone().sub(R["hand" + S]);
+  const restPalm = V3(S === "L" ? -1 : 1, 0, 0);
+  setPersonQuat(person, "hand" + S, frameQuat(restDir, restPalm, dir, palm));
+}
+
+// Curls the fingers (0 open, 1 a fist) and the thumb; spread fans them out.
+function curlHand(person, S, curl, thumb, spread = 0) {
+  const R = person.rest;
+  const palm = V3(S === "L" ? -1 : 1, 0, 0);
+  FINGERS.forEach(([name], i) => {
+    const c = Array.isArray(curl) ? curl[i] : curl;
+    const dir = R[name + "2" + S].clone().sub(R[name + "1" + S]).normalize();
+    const axis = new THREE.Vector3().crossVectors(dir, palm).normalize();
+    const fan = new THREE.Quaternion().setFromAxisAngle(palm, (S === "L" ? 1 : -1) * spread * (i - 1.3) * 0.12);
+    person.bones[name + "1" + S].quaternion.setFromAxisAngle(axis, c * 1.45).premultiply(fan);
+    person.bones[name + "2" + S].quaternion.setFromAxisAngle(axis, c * 1.6);
+    person.bones[name + "3" + S].quaternion.setFromAxisAngle(axis, c * 1.0);
+  });
+  const tdir = R["thumb2" + S].clone().sub(R["thumb1" + S]).normalize();
+  const taxis = new THREE.Vector3().crossVectors(tdir, palm).normalize();
+  const handDir = R["middle1" + S].clone().sub(R["hand" + S]).normalize();
+  person.bones["thumb1" + S].quaternion.setFromAxisAngle(handDir, (S === "L" ? -1 : 1) * thumb * 0.5);
+  person.bones["thumb2" + S].quaternion.setFromAxisAngle(taxis, thumb * 0.6);
+  person.bones["thumb3" + S].quaternion.setFromAxisAngle(taxis, thumb * 0.9);
+}
+
+// Swings the thumb from its root so its tip lies on `target` (person space), bent a little at the joints.
+function aimThumb(person, S, target, bend = 0.25) {
+  const R = person.rest;
+  const palm = V3(S === "L" ? -1 : 1, 0, 0);
+  const tdir = R["thumb2" + S].clone().sub(R["thumb1" + S]).normalize();
+  const taxis = new THREE.Vector3().crossVectors(tdir, palm).normalize();
+  person.bones["thumb2" + S].quaternion.setFromAxisAngle(taxis, bend * 0.5);
+  person.bones["thumb3" + S].quaternion.setFromAxisAngle(taxis, bend);
+  person.bones["thumb1" + S].quaternion.identity();
+  const root = personPos(person, "thumb1" + S);
+  const tip = person.group.worldToLocal(person.bones["thumb3" + S].localToWorld(R["thumbTip" + S].clone().sub(R["thumb3" + S])));
+  const turn = new THREE.Quaternion().setFromUnitVectors(tip.sub(root).normalize(), target.clone().sub(root).normalize());
+  setPersonQuat(person, "thumb1" + S, turn.multiply(personQuat(person, person.bones["thumb1" + S])));
+}
+
+// Head and eyes turn to look at a point (person space), the neck taking part of it.
+function lookAt(person, target, dt) {
+  const head = personPos(person, "head");
+  const d = target.clone().sub(head);
+  const yaw = Math.atan2(d.x, d.z);
+  const pitch = -Math.atan2(d.y, Math.hypot(d.x, d.z));
+  const lean = new THREE.Euler().setFromQuaternion(personQuat(person, person.bones.chest), "YXZ").x;
+  const k = Math.min(1, dt * 4);
+  person.yaw = (person.yaw || 0) + (THREE.MathUtils.clamp(yaw, -1.3, 1.3) - (person.yaw || 0)) * k;
+  person.pitch = (person.pitch || 0) + (THREE.MathUtils.clamp(pitch - lean, -0.6, 0.8) - (person.pitch || 0)) * k;
+  person.bones.neck.rotation.set(person.pitch * 0.4, person.yaw * 0.4, 0, "YXZ");
+  person.bones.head.rotation.set(person.pitch * 0.6 + (person.nod || 0), person.yaw * 0.6, person.tilt || 0, "YXZ");
+  // the eyes go straight to it, ahead of the head
+  person.group.updateMatrixWorld(true);
+  for (const S of ["L", "R"]) {
+    const eye = personPos(person, "eye" + S);
+    const local = target.clone().sub(eye).applyQuaternion(personQuat(person, person.bones.head).invert());
+    const ey = THREE.MathUtils.clamp(Math.atan2(local.x, local.z), -0.55, 0.55);
+    const ep = THREE.MathUtils.clamp(-Math.atan2(local.y, Math.hypot(local.x, local.z)), -0.4, 0.45);
+    person.bones["eye" + S].rotation.set(ep, ey, 0, "YXZ");
+    person.bones["lid" + S].rotation.x = person.blink * 0.72 + Math.max(0, ep) * 0.6 + Math.min(0, ep) * 0.3;
+    person.bones["lowLid" + S].rotation.x = Math.max(0, ep) * 0.25 - person.blink * 0.05;
   }
 }
+
+// Blinks now and then, and when the eyes jump to something new.
+function blinkStep(person, t) {
+  if (t >= person.blinkAt) {
+    person.blinkFrom = t;
+    person.blinkAt = t + 2.2 + Math.random() * 3.5;
+  }
+  const since = t - (person.blinkFrom ?? -9);
+  person.blink = since < 0.07 ? since / 0.07 : since < 0.18 ? 1 - (since - 0.07) / 0.11 : 0;
+}
+
+// Keyed values eased between keys: [[t, value or [x, y, z]], ...].
+function keyed(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i += 1) {
+    if (t <= keys[i][0]) {
+      const [ta, a] = keys[i - 1];
+      const [tb, b] = keys[i];
+      const e = sstep(ta, tb, t);
+      return Array.isArray(a) ? a.map((v, k) => v + (b[k] - v) * e) : a + (b - a) * e;
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+const vk = (keys, t) => V3(...keyed(keys, t));
+const wobble = (t, seed, rate = 1) => Math.sin(t * 1.3 * rate + seed) * 0.6 + Math.sin(t * 2.9 * rate + seed * 2.1) * 0.3 + Math.sin(t * 5.3 * rate + seed * 3.7) * 0.1;
+
+// ---- The props: a pocket radio and Marco's handheld game.
+function makeStoryRadio() {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape();
+  const w = 0.12;
+  const h = 0.078;
+  const r = 0.012;
+  shape.moveTo(-w / 2 + r, -h / 2);
+  shape.lineTo(w / 2 - r, -h / 2);
+  shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+  shape.lineTo(w / 2, h / 2 - r);
+  shape.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+  shape.lineTo(-w / 2 + r, h / 2);
+  shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
+  shape.lineTo(-w / 2, -h / 2 + r);
+  shape.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+  const body = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 3, curveSegments: 8 }), new THREE.MeshStandardMaterial({ color: 0x5a2b1c, roughness: 0.55 }));
+  body.position.set(0, h / 2 + 0.003, -0.015);
+  const cv = document.createElement("canvas");
+  cv.width = 128;
+  cv.height = 80;
+  const c = cv.getContext("2d");
+  c.fillStyle = "#c8c2b4";
+  c.fillRect(0, 0, 128, 80);
+  c.fillStyle = "#3a3630";
+  for (let y = 8; y < 72; y += 6) for (let x = 8; x < 76; x += 6) c.fillRect(x, y, 3, 3);
+  c.fillStyle = "#e8e0c8";
+  c.fillRect(84, 10, 36, 60);
+  c.fillStyle = "#b33";
+  c.fillRect(100, 14, 2, 52);
+  c.fillStyle = "#333";
+  for (let y = 16; y < 66; y += 8) c.fillRect(86, y, 8, 1);
+  const face = new THREE.CanvasTexture(cv);
+  face.colorSpace = THREE.SRGBColorSpace;
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.01, h - 0.01), new THREE.MeshStandardMaterial({ map: face, roughness: 0.5, metalness: 0.3 }));
+  front.position.set(0, h / 2 + 0.003, 0.0185);
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.006, 16), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.4 }));
+  knob.rotation.z = Math.PI / 2;
+  knob.position.set(w / 2 + 0.005, h * 0.7, 0);
+  const aerial = new THREE.Group();
+  aerial.position.set(-w / 2 + 0.012, h + 0.004, -0.01);
+  aerial.rotation.z = 0.22;
+  aerial.rotation.x = -0.12;
+  [0.0022, 0.0018, 0.0014].forEach((rad, i) => {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 0.07, 8), new THREE.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.2, metalness: 1 }));
+    seg.position.y = 0.035 + i * 0.068;
+    aerial.add(seg);
+  });
+  g.add(body, front, knob, aerial);
+  g.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+  return g;
+}
+
+function makeStoryGame() {
+  const g = new THREE.Group(); // x along its length, y out of its screen, z towards its top edge
+  const shape = new THREE.Shape();
+  const w = 0.15;
+  const h = 0.072;
+  const r = 0.02;
+  shape.moveTo(-w / 2 + r, -h / 2);
+  shape.lineTo(w / 2 - r, -h / 2);
+  shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+  shape.lineTo(w / 2, h / 2 - r * 0.5);
+  shape.quadraticCurveTo(w / 2, h / 2, w / 2 - r * 0.5, h / 2);
+  shape.lineTo(-w / 2 + r * 0.5, h / 2);
+  shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r * 0.5);
+  shape.lineTo(-w / 2, -h / 2 + r);
+  shape.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.014, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 4, curveSegments: 10 });
+  geo.translate(0, 0, -0.007);
+  geo.rotateX(-Math.PI / 2); // the outline lies in x, z; its face looks up (y)
+  const shell = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: 0x8a8d99, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.3 }));
+  const cv = document.createElement("canvas");
+  cv.width = 96;
+  cv.height = 64;
+  const c = cv.getContext("2d");
+  const screen = new THREE.CanvasTexture(cv);
+  screen.colorSpace = THREE.SRGBColorSpace;
+  screen.magFilter = THREE.NearestFilter;
+  const drawScreen = (t) => {
+    c.fillStyle = "#9bbc0f";
+    c.fillRect(0, 0, 96, 64);
+    c.fillStyle = "#306230";
+    c.fillRect(0, 52, 96, 12);
+    const x = 10 + ((t * 30) % 90);
+    c.fillStyle = "#0f380f";
+    c.fillRect(Math.floor(x), 44 - Math.abs(Math.sin(t * 4)) * 10, 6, 8);
+    for (let k = 0; k < 3; k += 1) c.fillRect(((k * 37 - t * 20) % 96 + 96) % 96, 46, 4, 6);
+    screen.needsUpdate = true;
+  };
+  drawScreen(0);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.042), new THREE.MeshStandardMaterial({ map: screen, emissive: 0xffffff, emissiveMap: screen, emissiveIntensity: 0.55, roughness: 0.15 }));
+  glass.rotation.x = -Math.PI / 2;
+  glass.position.set(0, 0.0115, 0.004);
+  const dark = new THREE.MeshStandardMaterial({ color: 0x23232a, roughness: 0.4 });
+  const red = new THREE.MeshStandardMaterial({ color: 0x9b1f3a, roughness: 0.35 });
+  const pad = new THREE.Group();
+  pad.add(new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.004, 0.007), dark), new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.004, 0.022), dark));
+  pad.position.set(-0.052, 0.012, 0);
+  const bA = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.004, 14), red);
+  bA.position.set(0.058, 0.012, 0.004);
+  const bB = bA.clone();
+  bB.position.set(0.046, 0.012, -0.004);
+  g.add(shell, glass, pad, bA, bB);
+  g.traverse((o) => {
+    if (o.isMesh) o.castShadow = true;
+  });
+  g.userData.drawScreen = drawScreen;
+  return g;
+}
+
+// ---- The people and where they sit (scene frame, metres).
+const STORY_PEOPLE = {
+  Marco: { at: [-0.42, 0, -0.1], skin: 0xc08159, hair: 0x241811, iris: 0x4a2e18, hairStyle: "long", top: "jacket", topColour: 0xd9a51c, trousers: "denim", trouserColour: 0x3c5b86, shoes: "trainer", face: { w: 1.0, nose: 1.12, chin: 0.9 } },
+  John: { at: [0.5, 0, -0.42], skin: 0xd99c78, hair: 0x3a2517, iris: 0x56778a, hairStyle: "short", top: "knit", topColour: 0x22304d, trousers: "wool", trouserColour: 0x3b3c40, shoes: "leather", face: { w: 0.96, nose: 1.0, chin: 1.1 } }
+};
 
 function buildStory() {
-  if (!storyModel) return false;
-  const material = storyModel.material.clone();
-  for (const geometry of storyModel.parts) {
-    const part = mesh(geometry, material);
-    part.raycast = () => {};
-    storyRoot.add(part);
+  const seat = xmasAt(HarbourA, STORY_SEAT.a, STORY_SEAT.b, 0.75); // on the walkway (its top is 0.75 above the land)
+  const out = xmasAt(HarbourA, STORY_SEAT.a + 1, STORY_SEAT.b, 0.75).sub(seat); // out to sea
+  storyRoot.position.copy(seat);
+  storyRoot.rotation.y = Math.atan2(out.x, out.z);
+  storyRoot.scale.setScalar(STORY_M);
+  for (const [who, spec] of Object.entries(STORY_PEOPLE)) {
+    const person = makePerson(spec);
+    person.group.position.set(...spec.at);
+    storyRoot.add(person.group);
+    storyCast[who] = person;
   }
-  buildFigures();
+  const radio = makeStoryRadio();
+  radio.position.set(0.04, 0, -0.3);
+  radio.rotation.y = 0.35;
+  storyRoot.add(radio);
+  storyGame = makeStoryGame();
+  storyCast.Marco.group.add(storyGame);
+  // the boys are seen against the low sun: a warm rim from the sea side and only
+  // a faint cool fill from the land, so they read as silhouettes (lights under
+  // the hidden storyRoot go out with it)
+  const rim = new THREE.DirectionalLight(0xffb070, 1.4);
+  rim.position.set(0.6, 0.3, 3);
+  rim.target.position.set(0, 0.5, -0.2);
+  const fill = new THREE.DirectionalLight(0x8fa8d8, 0.35);
+  fill.position.set(-1, 1.5, -2.5);
+  fill.target.position.set(0, 0.5, -0.2);
+  storyRoot.add(rim, rim.target, fill, fill.target);
+  // the low sun itself: a glow sitting on the horizon (the sea in front hides its lower half)
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowSoft, color: new THREE.Color().setRGB(9, 4.4, 1.6), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  glow.position.copy(STORY_SUN).multiplyScalar(2400);
+  glow.scale.setScalar(420);
+  storyRoot.add(glow);
+  // a ship far out, sliding along the horizon (the horn at the end is hers)
+  storySeaY = storyRoot.worldToLocal(V3(seat.x, water.position.y, seat.z)).y;
+  storyShip = makeStoryShip();
+  storyRoot.add(storyShip);
   storyBuilt = true;
-  return true;
 }
 
-// Draws one frame of the opening: the camera follows the scene's path, the ships
-// are hidden, and the sea and sky are drawn as usual.
+// A cargo ship seen far off against the sunset: a dark shape with a few lit windows.
+function makeStoryShip() {
+  const g = new THREE.Group(); // metres; x along her length, bow towards +x
+  const dark = new THREE.MeshLambertMaterial({ color: 0x1c1614 });
+  const hull = new THREE.Shape();
+  hull.moveTo(-60, 0);
+  hull.lineTo(52, 0);
+  hull.lineTo(64, 9);
+  hull.lineTo(-62, 9);
+  hull.lineTo(-62, 3);
+  hull.lineTo(-60, 0);
+  const hullGeo = new THREE.ExtrudeGeometry(hull, { depth: 18, bevelEnabled: false });
+  hullGeo.translate(0, -3, -9);
+  g.add(new THREE.Mesh(hullGeo, dark));
+  const box = (w, h, d, x, y) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), dark);
+    m.position.set(x, y, 0);
+    g.add(m);
+  };
+  box(14, 12, 16, -46, 12); // the bridge house aft
+  box(16, 1.2, 20, -46, 18.6); // its wings
+  box(4, 9, 4, -54, 20); // the funnel
+  box(0.6, 14, 0.6, 40, 13); // the foremast
+  for (let k = 0; k < 4; k += 1) box(18, 4, 15, -22 + k * 19, 8); // containers
+  const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(6, 4.2, 2), fog: false });
+  for (let k = 0; k < 5; k += 1) {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1), lit);
+    w.position.set(-50 + k * 2.2, 15, -8.1);
+    w.rotation.y = Math.PI;
+    g.add(w); // on her side that faces the wall
+  }
+  return g;
+}
+
+// ---- What the boys do, second by second (story.js gives the lines' times).
+function storyLineAt(file) {
+  return HarbourStory.CHAPTER_ONE_OPENING[0].lines.find((l) => l.file === file).t;
+}
+
+// Mouth: opens with the voice's loudness (audio.js), or a talking rhythm without it.
+function mouthFor(person, who, speaking) {
+  const line = speaking.find((s) => s.who === who);
+  if (!line) return 0;
+  const level = storyVoiceLevel(line.file, line.at);
+  const open = level === null ? 0.5 + 0.5 * Math.sin(line.at * 17) * Math.sin(line.at * 5.3) : level;
+  return 0.02 + 0.15 * open;
+}
+
+function poseMarco(p, t, dt, speaking) {
+  const m1 = storyLineAt("seawall-marco-1");
+  const j1 = storyLineAt("seawall-john-1");
+  const m2 = storyLineAt("seawall-marco-2");
+  const j2 = storyLineAt("seawall-john-2");
+  const b = p.bones;
+  const breath = Math.sin(t * 1.6) * 0.012;
+  b.hips.position.set(0, 0.135, 0);
+  b.hips.rotation.set(-0.12, 0, 0);
+  const hunch = keyed([[0, 0.3], [m1 - 0.4, 0.3], [m1 + 0.4, 0.12], [j1 + 1.5, 0.22], [j2 + 1.5, 0.22], [j2 + 2.5, 0.08]], t);
+  b.spine.rotation.set(hunch * 0.6 + breath, wobble(t, 1) * 0.02, wobble(t, 2) * 0.015);
+  b.chest.rotation.set(hunch * 0.4 + breath * 0.6, 0.04 * Math.sin(t * 0.4), 0);
+  // legs over the edge, swinging a little
+  for (const [S, s, ph] of [["L", 1, 0], ["R", -1, 2.2]]) {
+    const swing = Math.sin(t * 1.1 + ph) * 0.035;
+    reach(p, "thigh" + S, "shin" + S, "foot" + S, V3(s * 0.12, -0.34, 0.36 + swing), V3(s * 0.15, 0.2, 1.2), V3(0, 0, 1));
+    setPersonQuat(p, "foot" + S, frameQuat(V3(0, 0, 1), V3(0, 1, 0), V3(s * 0.08, -0.45, 1), V3(0, 1, 0.45)));
+  }
+  // the game: in his lap, then up to show John, then turned over in his hands
+  const show = keyed([[m1, 0], [m1 + 0.9, 1], [m1 + 2.4, 1], [j1 + 0.4, 0]], t);
+  const flip = keyed([[m2 - 0.3, 0], [m2 + 1.4, Math.PI], [j2 + 0.6, Math.PI], [j2 + 1.8, Math.PI * 2]], t);
+  const G = V3(0.0, 0.38, 0.27).add(V3(0.05, 0.11, 0.03).multiplyScalar(show));
+  G.x += wobble(t, 3) * 0.006;
+  G.y += wobble(t, 4) * 0.005;
+  const eye = V3(0, 0.82, 0.03);
+  const n0 = eye.clone().sub(G).normalize().lerp(V3(0.5, 0.4, 0.2).normalize(), show * 0.3).normalize();
+  const gx0 = V3(1, 0, 0).applyAxisAngle(n0, show * 0.15 * Math.sin((t - m1) * 8) * keyed([[m1 + 1.9, 0], [m1 + 2.2, 1], [m1 + 2.9, 0]], t));
+  const gx = gx0.clone().addScaledVector(n0, -gx0.dot(n0)).normalize();
+  const n = n0.clone().applyAxisAngle(gx, flip);
+  const gz = new THREE.Vector3().crossVectors(gx, n);
+  storyGame.matrix.makeBasis(gx, n, gz).setPosition(G);
+  storyGame.matrixAutoUpdate = false;
+  storyGame.matrixWorldNeedsUpdate = true;
+  storyGame.userData.drawScreen(t);
+  // the arms hold it at both ends, the thumbs on the buttons
+  const press = speaking.some((s) => s.who === "Radio") ? Math.max(0, Math.sin(t * 9)) * 0.25 : 0;
+  for (const [S, s] of [["L", 1], ["R", -1]]) {
+    const end = G.clone().addScaledVector(gx, s * 0.066).addScaledVector(n, -0.012).addScaledVector(gz, -0.012);
+    const dir = gz.clone().multiplyScalar(1).addScaledVector(gx, -s * 0.35).addScaledVector(n, -0.15).normalize();
+    const palm = gx.clone().multiplyScalar(-s * 0.7).addScaledVector(n, 0.7).normalize();
+    const wrist = end.clone().addScaledVector(dir, -0.055).addScaledVector(palm, -0.02);
+    reach(p, "arm" + S, "fore" + S, "hand" + S, wrist, V3(s * 0.42, 0.25, -0.15), V3(0, 0, -1));
+    aimHand(p, S, dir, palm);
+    curlHand(p, S, [0.62, 0.7, 0.78, 0.85], 0, 0.2);
+    const tap = S === "R" ? press : 0;
+    aimThumb(p, S, G.clone().addScaledVector(gx, s * 0.05).addScaledVector(n, 0.016 - tap * 0.006).addScaledVector(gz, 0.004), 0.3 + tap);
+  }
+  // where he looks: the game, John when they talk, the sea at the end
+  const john = V3(0.92, 0.78, -0.3);
+  const look = t < m1 - 0.35 ? G : t < j2 + 1.3 ? john : t < 18.9 ? V3(-1, 0.5, 30) : V3(12, 0.6, 30); // to the ship at her horn
+  const glance = t > m2 + 1.6 && t < j2 - 0.1 ? G : look; // a look down at the game while he waits
+  p.nod = (speaking.some((s) => s.who === "Marco") ? (storyVoiceLevel(speaking[0].file, speaking[0].at) || 0) * 0.05 : 0) + wobble(t, 5) * 0.015;
+  p.tilt = keyed([[m2 - 0.2, 0], [m2 + 0.3, -0.09], [m2 + 1.6, -0.09], [m2 + 2.2, 0]], t);
+  blinkStep(p, t);
+  lookAt(p, glance, dt);
+  b.jaw.rotation.x = mouthFor(p, "Marco", speaking);
+}
+
+function poseJohn(p, t, dt, speaking) {
+  const m1 = storyLineAt("seawall-marco-1");
+  const j1 = storyLineAt("seawall-john-1");
+  const j2 = storyLineAt("seawall-john-2");
+  const b = p.bones;
+  const breath = Math.sin(t * 1.4 + 1) * 0.012;
+  b.hips.position.set(0, 0.125, 0);
+  b.hips.rotation.set(-0.28, 0, 0);
+  const sitUp = keyed([[j1 - 0.3, 0], [j1 + 0.4, 0.12], [j1 + 2.6, 0.12], [j1 + 3.4, 0], [j2 - 0.2, 0], [j2 + 0.6, 0.16]], t);
+  b.spine.rotation.set(0.36 - sitUp + breath, wobble(t, 7) * 0.015, wobble(t, 8) * 0.01);
+  b.chest.rotation.set(0.2 - sitUp * 0.5 + breath * 0.6, 0, 0);
+  for (const [S, s] of [["L", 1], ["R", -1]]) {
+    reach(p, "thigh" + S, "shin" + S, "foot" + S, V3(s * 0.12, 0.078, 0.4), V3(s * 0.18, 1.0, 0.6), V3(0, 0, 1));
+    setPersonQuat(p, "foot" + S, frameQuat(V3(0, 0, 1), V3(0, 1, 0), V3(s * 0.08, 0, 1), V3(0, 1, 0)));
+  }
+  const knees = personPos(p, "shinL").add(personPos(p, "shinR")).multiplyScalar(0.5);
+  // his left arm stays wrapped round his knees
+  const restL = knees.clone().add(V3(0.035, -0.07, 0.11));
+  reach(p, "armL", "foreL", "handL", restL, V3(0.45, 0.3, 0.1), V3(0, 0, -1));
+  aimHand(p, "L", V3(-0.75, -0.55, 0.15).normalize(), V3(-0.2, 0.1, -1).normalize());
+  curlHand(p, "L", [0.45, 0.5, 0.55, 0.62], 0.3, 0.1);
+  // his right hand: on his knees, then talking ("They go places"), then the sweep along the horizon
+  const restR = knees.clone().add(V3(-0.03, -0.05, 0.12));
+  const lift = keyed([[j1 + 0.3, 0], [j1 + 0.9, 1], [j1 + 2.7, 1], [j1 + 3.5, 0], [j2 + 0.1, 0], [j2 + 0.6, 1], [j2 + 2.9, 1], [j2 + 3.8, 0]], t);
+  const talk = vk([[j1 + 0.6, [-0.16, 0.56, 0.36]], [j1 + 1.3, [-0.2, 0.6, 0.4]], [j1 + 1.7, [-0.24, 0.62, 0.52]], [j1 + 2.4, [-0.3, 0.64, 0.62]], [j2, [-0.3, 0.64, 0.62]], [j2 + 0.7, [0.05, 0.68, 0.6]], [j2 + 2.6, [-0.42, 0.7, 0.45]]], t);
+  const handR = restR.clone().lerp(talk, lift);
+  handR.y += wobble(t, 9, 1.5) * 0.008 * lift;
+  reach(p, "armR", "foreR", "handR", handR, V3(-0.55, 0.0, -0.3), V3(0, 0, -1));
+  const palmUp = keyed([[j1 + 0.6, 0], [j1 + 1.2, 1], [j1 + 2.2, 0.6], [j2, 0.2], [j2 + 0.7, -0.3]], t);
+  const dirR = V3(-0.35, -0.5 + 0.55 * lift, 0.8).normalize();
+  const palmR = V3(0.6, -1, -0.1).lerp(V3(0.3, 1, 0.1), (palmUp + 0.3) / 1.3).normalize();
+  aimHand(p, "R", dirR.lerp(V3(-0.2, -0.8, 0.3).normalize(), 1 - lift).normalize(), palmR.lerp(V3(-0.2, 0.1, -1).normalize(), 1 - lift).normalize());
+  curlHand(p, "R", [0.45, 0.5, 0.55, 0.62].map((c) => c * (1 - 0.75 * lift)), 0.3 - 0.2 * lift, 0.1 + 0.5 * lift);
+  // where he looks: the sea; Marco for a moment while Marco talks and as he answers
+  const marco = V3(-0.95, 0.8, 0.35);
+  const sea = V3(-1.5, 0.6, 30);
+  const look = (t > m1 + 1.0 && t < m1 + 2.2) || (t > j1 - 0.3 && t < j1 + 1.3) ? marco : t < 19.1 ? sea : V3(12, 0.6, 30);
+  p.nod = (speaking.some((s) => s.who === "John") ? (storyVoiceLevel(speaking[0].file, speaking[0].at) || 0) * 0.06 : 0) + wobble(t, 11) * 0.012;
+  p.tilt = wobble(t, 12) * 0.02;
+  blinkStep(p, t);
+  lookAt(p, look, dt);
+  b.jaw.rotation.x = mouthFor(p, "John", speaking);
+}
+
+// Draws one frame of the opening: the camera follows the scene's shots, the
+// ships are hidden, and the sea and sky are drawn as usual.
 function renderStory(dt) {
   if (!storyBuilt) buildStory();
   storyRoot.visible = true;
-  for (const o of shipObjects.values()) {
-    if (o.root.visible) {
-      o.root.visible = false;
-      storyHidden.push(o.root);
+  const hide = [...[...shipObjects.values()].map((o) => o.root), ...berthMarkers.map((m) => m.group), harbourBRoot];
+  for (const o of hide) {
+    if (o && o.visible) {
+      o.visible = false;
+      storyHidden.push(o);
     }
   }
-  const story = game.story;
-  const state = story.state(); // the game advances the story (game.js drawStory)
-  const speaking = state.voices && state.voices.length ? state.voices[state.voices.length - 1].who : storySpeaker;
-  if (state.voices && state.voices.length) storySpeaker = speaking;
-  animateFigures(dt, speaking);
-  if (state.camera) {
-    const p = state.camera.pos;
-    const l = state.camera.look;
-    camera.position.set(STORY_AT.x + p[0] * STORY_SCALE, p[1] * STORY_SCALE, STORY_AT.z + p[2] * STORY_SCALE);
-    camera.up.set(0, 1, 0);
-    camera.lookAt(STORY_AT.x + l[0] * STORY_SCALE, l[1] * STORY_SCALE, STORY_AT.z + l[2] * STORY_SCALE);
+  const state = game.story.state(); // the game advances the story (game.js drawStory)
+  const t = state.time;
+  const step = Math.max(0, t - storyClock) || dt;
+  storyClock = t;
+  if (state.sceneId === "seawall") {
+    poseMarco(storyCast.Marco, t, Math.min(0.1, step), state.speaking);
+    poseJohn(storyCast.John, t, Math.min(0.1, step), state.speaking);
   }
+  storyShip.position.set(...STORY_SHIP_AT(t)).setY(storySeaY);
+  if (!storyLens.saved) {
+    const u = skyDome.material.uniforms;
+    Object.assign(storyLens, {
+      saved: true, near: camera.near, far: camera.far, fov: camera.fov, normalBias: sun.shadow.normalBias,
+      sunDir: sunDir.clone(), sunColor: sun.color.clone(), waterSun: water.material.uniforms.sunDirection.value.clone(),
+      waterSunColor: water.material.uniforms.sunColor.value.clone(), sky: { horizon: u.horizon.value, low: u.low.value, zenith: u.zenith.value },
+      env: scene.environmentIntensity, mirrorClouds: water.userData.mirrorClouds
+    });
+    water.userData.mirrorClouds = 0; // dark cloud bottoms mirrored at the horizon read as smudges at sunset
+    // little light from the sky on the near side of things: shapes against the glow
+    scene.environmentIntensity = 0.1;
+    // the sunset: the sun low over the sea in front of the boys, a warm sky
+    sunDir.copy(STORY_SUN).applyQuaternion(storyRoot.quaternion);
+    water.material.uniforms.sunDirection.value.copy(sunDir);
+    water.material.uniforms.sunColor.value.setRGB(2.2, 1.3, 0.55);
+    u.horizon.value = STORY_SKY.horizon;
+    u.low.value = STORY_SKY.low;
+    u.zenith.value = STORY_SKY.zenith;
+    sun.color.setRGB(1, 0.6, 0.32);
+  }
+  if (state.camera) {
+    camera.position.copy(storyRoot.localToWorld(V3(...state.camera.pos)));
+    camera.up.set(0, 1, 0);
+    camera.lookAt(storyRoot.localToWorld(V3(...state.camera.look)));
+    camera.fov = state.camera.fov;
+  }
+  camera.near = 0.03;
+  camera.far = 16000; // as far as the sky, so the sea's mirror and the view agree
+  camera.updateProjectionMatrix();
+  // sharp shadows round the boys
+  const sc = sun.shadow.camera;
+  const reachOf = THREE.MathUtils.clamp(camera.position.distanceTo(storyRoot.position) * 0.6, 4, 60);
+  sc.left = sc.bottom = -reachOf;
+  sc.right = sc.top = reachOf;
+  sc.updateProjectionMatrix();
+  sun.shadow.normalBias = 0.004;
+  sun.target.position.copy(storyRoot.position);
+  sun.position.copy(sunDir).multiplyScalar(1600).add(sun.target.position);
   water.material.uniforms.time.value += dt * 0.55;
   driftClouds(skyDome, dt);
   composer.passes[0].scene = scene;
   composer.passes[0].camera = camera;
   applyFogFor(camera);
+  sun.intensity = 2.2;
+  hemiLight.intensity = 0.08;
+  scene.fog.color.setRGB(1.6, 0.85, 0.5);
   composer.render(dt);
 }
 
@@ -15278,6 +17085,24 @@ function endStory() {
   storyRoot.visible = false;
   for (const root of storyHidden) root.visible = true;
   storyHidden = [];
+  if (storyLens.saved) {
+    camera.near = storyLens.near;
+    camera.far = storyLens.far;
+    camera.fov = storyLens.fov;
+    camera.updateProjectionMatrix();
+    sun.shadow.normalBias = storyLens.normalBias;
+    sunDir.copy(storyLens.sunDir);
+    sun.color.copy(storyLens.sunColor);
+    water.material.uniforms.sunDirection.value.copy(storyLens.waterSun);
+    water.material.uniforms.sunColor.value.copy(storyLens.waterSunColor);
+    skyDome.material.uniforms.horizon.value = storyLens.sky.horizon;
+    skyDome.material.uniforms.low.value = storyLens.sky.low;
+    skyDome.material.uniforms.zenith.value = storyLens.sky.zenith;
+    scene.environmentIntensity = storyLens.env;
+    water.userData.mirrorClouds = storyLens.mirrorClouds;
+    storyLens.saved = false;
+  }
+  storyClock = 0;
 }
 
 async function loadTugModel() {
@@ -16204,11 +18029,11 @@ for (const m of [cliffMat, oldGroundMat]) {
 // screen is still on its way up: nothing is drawn then.
 function stepEraChange() {
   if (graphicsCheck.running) return false;
-  const old = oldEra();
+  const old = walledTown();
   if (!view3d.eraChange) {
     const stale = old && oldPort.level !== perf.level; // built for another graphics level
     if (old === oldPort.shown && !stale) return false;
-    view3d.eraChange = old ? "Returning the harbours to the age of the Knights..." : "Returning to the present-day harbours...";
+    view3d.eraChange = old ? (oldEra() ? "Returning the harbours to the age of the Knights..." : "Returning to the walled town...") : "Returning to the present-day harbours...";
     oldPort.frames = 0;
   }
   oldPort.frames += 1;
@@ -16236,6 +18061,10 @@ function setHarbourEra(old) {
 
 function dismantleOldPorts() {
   for (const e of harbourEras) {
+    if (e.oldXmas) {
+      scene.remove(e.oldXmas.X);
+      e.oldXmas = null;
+    }
     if (!e.old) continue;
     scene.remove(e.old);
     disposeTree(e.old);
@@ -16294,6 +18123,7 @@ function buildOldPort(h, index, M) {
   oldFort(port, index ? 0.84 : 1);
   oldWaterfront(port);
   oldTown(port);
+  root.userData.town = port.town; // for the Christmas scenery (addXmas)
   oldCliffs(port);
   oldBoats(port);
   oldQuayLife(port);
@@ -16599,6 +18429,11 @@ function oldTown(port) {
     if (u > -100) bastion(M, S, u, 110, 15, 15, 12, LAND_TOP);
     S.add(bannerPole(M, -110, LAND_TOP + 12, -u, 8));
   }
+  port.town = {
+    houses: houses.map((q) => ({ ...harbourPoint(h, q.a, q.b), w: q.w, d: q.d, h: q.h, turn: 0 })),
+    trees: trees.map((t) => ({ ...harbourPoint(h, t.a, t.b), h: t.r * 2.5 })),
+    snowRoofs: false,
+  };
 }
 
 // Layered limestone crags beyond the walls and on the headlands, rising from
@@ -17155,7 +18990,7 @@ function missionFalls(root, f) {
     return m;
   });
   root.add(group);
-  return (t) => {
+  const animate = (t) => {
     tex.offset.x = -((t * 0.9) % 1);
     for (const m of spray) {
       const u = m.userData;
@@ -17165,6 +19000,8 @@ function missionFalls(root, f) {
       m.material.opacity = (1 - life) * 0.3 * Math.min(1, life * 5);
     }
   };
+  animate.group = group; // updateMissionScene hides the falls from binoculars until a captain is near
+  return animate;
 }
 
 // A sailing ship gone down in the shallows: her stern castle and broken ribs
@@ -17345,8 +19182,10 @@ function updateMissionScene() {
     missionScene = null;
   }
   const f = m && m.falls;
+  // Under binoculars the falls, and the pit they cut in the sea, stay hidden until a captain is near.
+  const hideFalls = !!f && !!(binocularGlass("p1") || binocularGlass("p2")) && !fallsSighted();
   water.material.uniforms.gorge.value.set(f ? f.x + f.dx * CAVE.drop - HALF_W : 0, f ? f.y + f.dy * CAVE.drop - HALF_H : 0, f ? f.dx : 0, f ? f.dy : 0);
-  water.material.uniforms.gorgeSize.value.set(f ? CAVE.mouthHalf : 0, f ? PIT_LENGTH : 0);
+  water.material.uniforms.gorgeSize.value.set(f && !hideFalls ? CAVE.mouthHalf : 0, f && !hideFalls ? PIT_LENGTH : 0);
   for (const part of buoyParts) part.im.count = m ? 0 : buoys.length; // no buoy line across the land
   if (!m) return;
   if (!missionScene) {
@@ -17383,6 +19222,7 @@ function updateMissionScene() {
   });
   const t = clock.t;
   missionScene.falls?.(t);
+  if (missionScene.falls) missionScene.falls.group.visible = !hideFalls;
   missionScene.sites.forEach((o, i) => {
     const done = state.sites[i].done;
     o.ring.visible = !done;
@@ -17446,11 +19286,12 @@ function createCroc() {
   return { root, tail: tailPivot, seed: Math.random() * 10 };
 }
 
+let harbourBRoot = null; // Harbour B's scenery (updateCamera hides it under binoculars until sighted)
 if (renderer) {
   try {
     buildEnvironment();
     buildHarbour(HarbourA, 0x2f8f62, 4211);
-    buildHarbour(HarbourB, 0x3f6fb8, 9277);
+    harbourBRoot = buildHarbour(HarbourB, 0x3f6fb8, 9277);
     buildBuoys();
     buildDistantIslands();
     new ResizeObserver(resize).observe(canvas3d);
@@ -17470,8 +19311,6 @@ if (renderer) {
     view3d.available = true;
     const models = Promise.all([
       loadTugModel().catch((err) => console.warn("[3D] Tug model not loaded, using the plain tug:", err)),
-      loadStoryModel().catch((err) => console.warn("[3D] Seawall model not loaded:", err)),
-      loadFigureModels().catch((err) => console.warn("[3D] Figures not loaded:", err)),
       loadDockModels().catch((err) => console.warn("[3D] Dockyard models not loaded, using the plain dockyard:", err)),
       loadCruiseModel().catch((err) => console.warn("[3D] Cruise liner model not loaded, using the plain one:", err))
     ]);

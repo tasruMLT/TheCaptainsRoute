@@ -23,6 +23,10 @@ const MISSIONS = [
     id: "lostRiver",
     name: "The Lost River",
     tagline: "A pilot, a locked boom and a river that falls.",
+    story: {
+      intro: "This is the first leg of a long crossing, one stop at a time. The first stop is a river no ship has sailed in years. An old pilot still knows its secrets, but he will not trust strangers easily.",
+      outro: "The boom swings open and the pilot lifts a hand from the bank. He does not ask for thanks. The river carries you on, and the jungle falls quiet behind you."
+    },
     description: "Your cargo must reach Harbour B through uncharted jungle, but a log boom bars the way to the sea. Only an old river pilot knows where its winch lies. He warns: \"Where the white mist hangs, the river falls.\"",
     stages: [
       { goal: "Find the river pilot at his jungle camp", sites: [{ x: 1560, y: 1890, label: "River pilot", message: "Pilot aboard: \"The winch is up a creek off the misty river. Turn off before the roar!\"" }] },
@@ -83,7 +87,7 @@ const MISSIONS = [
     weather: [],
     wind: 0.35,
     calm: 0.3,
-    threats: { raiderCap: 1, raiderInterval: [20, 30], creatureCap: 1, creatureInterval: [18, 28], underwaterCap: 0, underwaterInterval: [30, 40] },
+    threats: { vesselCap: 2, raiderCap: 1, raiderInterval: [20, 30], creatureCap: 1, creatureInterval: [18, 28], underwaterCap: 0, underwaterInterval: [30, 40] },
     raiderLife: 30,
     reward: 300
   },
@@ -91,6 +95,10 @@ const MISSIONS = [
     id: "whitePassage",
     name: "The White Passage",
     tagline: "A sick village and a fjord freezing shut.",
+    story: {
+      intro: "A radio message reaches the harbour: fever has broken out in a remote village, and the serum waits at a weather station no one has visited since winter. The fjords are icing over, and the clock is running.",
+      outro: "The serum reaches the village in time. A nurse thanks you at the quay, and the fever begins to ease. Behind you the ice closes the fjord for good."
+    },
     description: "Fever has broken out in Frost village. Load the serum at the weather station, carry it north and report to Harbour B, all before time runs out. The vials are fragile, and the ice is moving: the way you came may not be open when you leave.",
     stages: [
       { goal: "Load the serum at the weather station", sites: [{ x: 2760, y: 1800, label: "Weather station", model: "depot", message: "Serum loaded - handle her gently!" }] },
@@ -147,13 +155,17 @@ const MISSIONS = [
     weather: ["spout"],
     wind: 0.6,
     calm: 0.55,
-    threats: { raiderCap: 0, raiderInterval: [30, 40], creatureCap: 2, creatureInterval: [14, 22], underwaterCap: 1, underwaterInterval: [28, 40] },
+    threats: { vesselCap: 3, raiderCap: 0, raiderInterval: [30, 40], creatureCap: 2, creatureInterval: [14, 22], underwaterCap: 1, underwaterInterval: [28, 40] },
     reward: 350
   },
   {
     id: "ringOfFire",
     name: "Ring of Fire",
     tagline: "Four flares, one last errand and the big one.",
+    story: {
+      intro: "The Ash Isles have begun to smoke. Islanders are stranded on the shores of the burning islands, and the observatory's records must be saved before the eruption. The sea lanes may not stay open long.",
+      outro: "The last survivors wave from the rocks as the smoke rolls in. The observatory's records are safe in your hold. The scientists now know what is coming, and they have a warning to give."
+    },
     description: "The volcanoes of the Ash Isles have woken. Take four stranded groups of islanders aboard, then save the observatory's records. The scientists fear the great eruption will follow, and lava may cut the sea lanes.",
     stages: [
       {
@@ -197,13 +209,17 @@ const MISSIONS = [
     weather: ["tsunami"],
     wind: 0.8,
     calm: 0.8,
-    threats: { raiderCap: 1, raiderInterval: [22, 32], creatureCap: 2, creatureInterval: [13, 20], underwaterCap: 0, underwaterInterval: [30, 40] },
+    threats: { vesselCap: 3, raiderCap: 1, raiderInterval: [22, 32], creatureCap: 2, creatureInterval: [13, 20], underwaterCap: 0, underwaterInterval: [30, 40] },
     reward: 400
   },
   {
     id: "pirateStrait",
     name: "The Pirate Strait",
     tagline: "Chains across the strait, and a flagship waiting.",
+    story: {
+      intro: "Pirates have chained the strait shut and hold captured crews against their will. The chains will not come down until the pirate flagship is at the bottom of the sea.",
+      outro: "The chains fall and the freed crews cheer from the deck. The strait is open to honest traffic again, and the pirates will not forget your name."
+    },
     description: "Pirates have chained the strait shut. Sink three of their raiders to break open the cove where they hold captured crews, free them, then face the flagship Black Rock Queen. Only her end will lower the chains.",
     stages: [
       { goal: "Sink 3 pirate raiders", sink: 3 },
@@ -253,7 +269,7 @@ const MISSIONS = [
     weather: ["whirlpool", "tempest"],
     wind: 0.55,
     calm: 0.5,
-    threats: { raiderCap: 1, raiderInterval: [6, 10], creatureCap: 1, creatureInterval: [22, 32], underwaterCap: 0, underwaterInterval: [30, 40] },
+    threats: { vesselCap: 4, raiderCap: 1, raiderInterval: [6, 10], creatureCap: 1, creatureInterval: [22, 32], underwaterCap: 0, underwaterInterval: [30, 40] },
     raiderLife: 90,
     reward: 450
   },
@@ -261,6 +277,10 @@ const MISSIONS = [
     id: "drownedFleet",
     name: "The Drowned Fleet",
     tagline: "A captain's log, heavy gold and a hunter below.",
+    story: {
+      intro: "The captain's log of a lost treasure fleet has come into your hands. It names three more wrecks in the swamp, but the water shifts with every tide, and something hunts below the surface.",
+      outro: "The last gold is raised and the log is closed. Your ship sits low in the water, and the voyage home will be slow, but the treasure is worth it. The company will remember this run."
+    },
     description: "A treasure fleet went down in the Mangrove Maze. The captain's log shows the way to the rest. Every hold you raise makes your ship heavier and slower, submarines want the gold, and the swamp is shifting around you.",
     stages: [
       { goal: "Recover the log from the flagship wreck", sites: [{ x: 470, y: 720, label: "Flagship wreck", model: "wreck", message: "The log shows where three more wrecks lie!" }] },
@@ -319,7 +339,7 @@ const MISSIONS = [
     weather: [],
     wind: 0.3,
     calm: 0.25,
-    threats: { raiderCap: 0, raiderInterval: [30, 40], creatureCap: 0, creatureInterval: [30, 40], underwaterCap: 1, underwaterInterval: [18, 28] },
+    threats: { vesselCap: 2, raiderCap: 0, raiderInterval: [30, 40], creatureCap: 0, creatureInterval: [30, 40], underwaterCap: 1, underwaterInterval: [18, 28] },
     reward: 500
   }
 ];
@@ -346,7 +366,7 @@ function underCave(m, x, y) {
 }
 
 // Free Play: one steady set of threats, however many crossings you make.
-const FREE_PLAY = { islands: 3, icebergs: 2, volcanoes: 1, storms: 2, raiderCap: 2, raiderInterval: [9, 14], creatureCap: 3, creatureInterval: [8, 13], underwaterCap: 2, underwaterInterval: [12, 19], spoutDormant: [5, 10] };
+const FREE_PLAY = { islands: 3, icebergs: 2, volcanoes: 1, storms: 2, vesselCap: 4, raiderCap: 2, raiderInterval: [9, 14], creatureCap: 3, creatureInterval: [8, 13], underwaterCap: 2, underwaterInterval: [12, 19], spoutDormant: [5, 10] };
 
 function missionById(id) {
   return MISSIONS.find((m) => m.id === id) || null;
@@ -1125,22 +1145,30 @@ function drawMissionsScreen() {
   const left = 416;
   const wide = WIDTH - left - 12;
   missionPanelBox(left, 12, wide, HEIGHT - 24, false);
-  drawMissionArt(m, left + 8, 20, wide - 16, 210);
-  const shade = ctx.createLinearGradient(0, 130, 0, 230);
+  drawMissionArt(m, left + 8, 20, wide - 16, 170);
+  const shade = ctx.createLinearGradient(0, 90, 0, 190);
   shade.addColorStop(0, "rgba(4, 18, 28, 0)");
   shade.addColorStop(1, "rgba(4, 18, 28, 0.88)");
   ctx.fillStyle = shade;
-  ctx.fillRect(left + 8, 130, wide - 16, 100);
+  ctx.fillRect(left + 8, 90, wide - 16, 100);
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 36px Segoe UI";
-  outlinedText(m.name, left + 24, 192);
+  outlinedText(m.name, left + 24, 152);
   ctx.font = "19px Segoe UI";
   ctx.fillStyle = "#ffe0a0";
-  outlinedText(m.tagline, left + 24, 219);
+  outlinedText(m.tagline, left + 24, 179);
 
   ctx.fillStyle = "#cfe3ee";
   ctx.font = "18px Segoe UI";
-  const top = missionText(m.description, left + 20, 260, wide - 40, 25) + 20;
+  let top = missionText(m.description, left + 20, 220, wide - 40, 25) + 20;
+  // The chapter's story: the intro until the mission is won, then the captain's log.
+  const logged = !!done[m.id];
+  ctx.fillStyle = "#ffd182";
+  ctx.font = "bold 19px Segoe UI";
+  ctx.fillText(logged ? "Captain's log" : "The story", left + 20, top);
+  ctx.fillStyle = "#cfe3ee";
+  ctx.font = "17px Segoe UI";
+  top = missionText(logged ? m.story.outro : m.story.intro, left + 20, top + 26, wide - 40, 23) + 14;
   const column = (title, x, w, items) => {
     ctx.fillStyle = "#ffd182";
     ctx.font = "bold 21px Segoe UI";
