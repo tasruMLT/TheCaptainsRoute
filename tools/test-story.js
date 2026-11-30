@@ -66,9 +66,9 @@ test("the state says who is speaking and how far into the line", () => {
   assert.equal(now.length, 1);
   assert.equal(now[0].who, "Marco");
   assert.ok(Math.abs(now[0].at - 0.6) < 1e-9);
-  story.update(3.2); // 8.7: Marco has finished, John has begun
+  story.update(4.0); // 9.5: Marco has finished, John has begun
   assert.deepEqual(story.state().speaking.map((s) => s.who), ["John"]);
-  story.update(3.0); // 11.7: the pause before Marco's question
+  story.update(2.5); // 12.0: the pause before Marco's question
   assert.deepEqual(story.state().speaking, []);
 });
 
