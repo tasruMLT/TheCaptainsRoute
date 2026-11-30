@@ -24,7 +24,7 @@
   }
 
   const CHAPTER_ONE_OPENING = [
-    { id: "title", seconds: 3, title: "HARBOUR RUN", camera: null, lines: [], cues: [] },
+    { id: "title", seconds: 3, title: "LEDGER AND TIDE", camera: null, lines: [], cues: [] },
     {
       id: "seawall",
       seconds: 22.5,

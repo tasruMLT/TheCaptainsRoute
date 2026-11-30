@@ -18,7 +18,7 @@
 
 ## Title card
 
-**[TITLE CARD]** HARBOUR RUN, shown once at the very start for 3 seconds, fading in and out. It is not shown again before or after Scene 1.
+**[TITLE CARD]** LEDGER AND TIDE (the name of the whole story, not the game), shown once at the very start for 3 seconds, fading in and out. It is not shown again before or after Scene 1.
 
 ---
 

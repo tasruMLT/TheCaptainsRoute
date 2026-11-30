@@ -14,7 +14,7 @@ const run = (dt, steps) => { const story = S.createStory(); let s = story.state(
 test("the opening starts with the title card, then the seawall, and shows no card again", () => {
   const scenes = S.CHAPTER_ONE_OPENING;
   assert.deepEqual(scenes.map((s) => s.id), ["title", "seawall", "phone", "flat"]);
-  assert.equal(scenes[0].title, "HARBOUR RUN");
+  assert.equal(scenes[0].title, "LEDGER AND TIDE");
   assert.equal(scenes.filter((s) => s.title).length, 1);
 });
 
