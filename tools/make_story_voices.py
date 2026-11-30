@@ -21,10 +21,10 @@ VOICES = {
 }
 LINES = [
     ("Radio", "seawall-radio", "...fog clearing by morning, light winds from the south-west..."),
-    ("Marco", "seawall-marco-1", "Next year they'll have one that fits in your pocket and talks back."),
-    ("John", "seawall-john-1", "Ships don't talk. They go places."),
-    ("Marco", "seawall-marco-2", "And where would you go?"),
-    ("John", "seawall-john-2", "Wherever the curve of the sea ends."),
+    ("Marco", "seawall-marco-1", "Those new handhelds fit in your pocket now. Talk back, even."),
+    ("John", "seawall-john-1", "Ships don't talk, though. They just go."),
+    ("Marco", "seawall-marco-2", "Go where?"),
+    ("John", "seawall-john-2", "Anywhere past that light. Wherever the sea runs out."),
 ]
 
 
@@ -39,7 +39,14 @@ def main():
         wav = out / f"{name}.wav"
         with wave.open(str(wav), "wb") as w:
             loaded[voice_name].synthesize_wav(text, w)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-ac", "1", "-b:a", "48k", str(out / f"{name}.ogg")], check=True)
+        if who == "Radio":
+            # the radio: a narrow band, compressed, with a little hiss, so it sounds like a set
+            filters = ("[0:a]highpass=f=380,lowpass=f=3000,acompressor=threshold=-20dB:ratio=6:attack=5:release=60,volume=1.6,aresample=22050[v];"
+                       "anoisesrc=color=pink:amplitude=0.035:d=12[n];[v][n]amix=inputs=2:duration=first:weights=1 1,aformat=channel_layouts=mono")
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-filter_complex", filters,
+                            "-ac", "1", "-b:a", "40k", str(out / f"{name}.ogg")], check=True)
+        else:
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-ac", "1", "-b:a", "48k", str(out / f"{name}.ogg")], check=True)
         wav.unlink()
         print("wrote", name)
 
