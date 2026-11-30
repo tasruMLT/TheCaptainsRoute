@@ -56,7 +56,7 @@ HARBOUR RUN
   - **JOHN:** Eleven more clean weeks. I'll be back by six.
 - **22 to 28 s:** wide shot. John kisses Anna's forehead, takes the keys and the fob from the hook, and leaves. The fob's badge catches the light. The door closes softly.
 - **28 to 32 s:** Anna alone. She picks up the cold tea, looks at it and puts it down. She looks at the closed door.
-  - **ANNA** (quietly, to the door): Be careful out there.
+  - **ANNA** (quietly, to the door): Be careful out there!
 
 *The scene ends on her face, with the kettle still ticking.*
 

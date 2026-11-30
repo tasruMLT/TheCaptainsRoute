@@ -9,7 +9,7 @@
 | 3 | Faces | Faces with figures (option b) | Silhouettes for Scene 1; faces for Scene 2 | Agreed; Scene 2 faces pending |
 | 4 | Title card | "Harbour Run" at the end of Scene 1 | A story title at the start; "Harbour Run" is the game, not the story | Agreed; the story title is pending a decision |
 | 5 | Phone insert | Not in the plan | MOSS: "Early start? I may have something for you." Between Scene 1 and Scene 2 | Agreed; not yet on main |
-| 6 | Anna's closing line | "Eleven." | "Be careful out there." | Agreed; audio generated |
+| 6 | Anna's closing line | "Eleven." | "Be careful out there!" (exclamation mark kept, by the owner's choice) | Agreed; audio on main |
 | 7 | Brochure | Price line | Picture only, no price line | Agreed |
 | 8 | Kettle | Boiling | Cooling, background only | Agreed |
 | 9 | Figures and wall models | Full-body figures (option b) | Removed from main for the silhouette opening | Agreed for Scene 1; to revisit for other scenes |
@@ -18,7 +18,7 @@
 
 ## Open items
 
-- **Story title:** needed for the title card, replacing "Harbour Run" as the title of the story.
+- **Story title:** the owner will amend the title card; "Harbour Run" stays the game name.
 - **Scene 1 text:** the corrected wording and timing are on the working branch and not yet on main.
 - **Scene 2 faces:** to be built after the character sheet is agreed.
 - **Other scenes:** the flat, the truck, the first tow and the dark run need building and checking.

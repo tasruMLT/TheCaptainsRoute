@@ -27,7 +27,7 @@
 - **10 to 16 s:** two-shot from the table. John stands and looks at the study books. **ANNA** (nodding at the brochure): Eleven more payments and that green door is ours.
 - **16 to 22 s:** close-up of the brochure. John looks over her shoulder. **JOHN:** Eleven more clean weeks. I'll be back by six.
 - **22 to 28 s:** wide shot. John kisses Anna's forehead, takes the keys and the fob from the hook, and leaves. The fob's badge catches the light. The door closes softly.
-- **28 to 32 s:** Anna alone. She picks up the cold tea, looks at it, puts it down. She looks at the closed door. **ANNA** (quietly, to the door): Be careful out there.
+- **28 to 32 s:** Anna alone. She picks up the cold tea, looks at it, puts it down. She looks at the closed door. **ANNA** (quietly, to the door): Be careful out there!
 
 ## Part 2: Scenes 3 to 9
 
