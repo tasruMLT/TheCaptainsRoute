@@ -15174,8 +15174,8 @@ async function loadStoryModel() {
 const FIGURE_PARTS = ["torso", "head", "arm_l", "arm_r", "legs"];
 const FIGURE_JOINTS = { torso: [0, 0, 0], legs: [0, 0, 0], head: [0, 4.8, 0], arm_l: [0.6, 4.5, 0], arm_r: [-0.6, 4.5, 0] };
 const FIGURE_AT = {
-  Marco: { x: 3, z: -1.2, model: "figure_marco" }, // on the left of the screen, on the wall's top
-  John: { x: -3, z: -1.2, model: "figure_john" } // on the right of the screen
+  Marco: { x: -3, z: -1.2, model: "figure_marco" }, // on the wall's top
+  John: { x: 3, z: -1.2, model: "figure_john" }
 };
 const WALL_TOP = 3.8; // the coping's top, in model units
 const storyFigures = {}; // who -> { joints, at, raise, yaw }
