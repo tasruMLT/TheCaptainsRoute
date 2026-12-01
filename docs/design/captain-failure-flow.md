@@ -11,6 +11,23 @@
 4. **Replacement.** John chooses a replacement captain from those he has hired. If none is available, the mission is reassigned, or the company sails without that run.
 5. **Story sequence.** An arrest can move a later story event forward. Such a move is recorded as a flag and shown in the chapter flow.
 
+## What can hit John's licence
+
+John's licence can be hit in several ways. Disclosure by an arrested captain is one of them, not the only one.
+
+| Trigger | How it happens | Licence effect |
+|---|---|---|
+| **Seen by the launch** | The inspector sees the boat run dark (Chapter I, Scene 8; later runs) | Written warning, licence -10 |
+| **Quay inspection** | Heat above the threshold brings an inspection; thin paperwork is found (II.1) | Warning, or a hit if the paperwork is false |
+| **Customs seizure** | Illicit or sanctioned cargo is found at the quay (III.4) | Licence suspended, hearing called |
+| **Wreck investigation** | A capsized vessel is raised and illicit cargo or manifests are found (any chapter) | Licence hit, hearing called |
+| **Crew testimony** | A crew member, such as Lee Pryce, tells the investigators what John ordered, if the crew are questioned | Licence hit; depends on the crew's loyalty |
+| **Paperwork trail** | Kovacs's false paperwork is traced during a hearing or an inspection (IV.1) | Licence hit; the hearing is harder |
+| **Merchant complaint** | The merchant of the sanctions cargo reports the company, if they were not warned | Licence hit, hearing called |
+| **Captain's disclosure** | An arrested captain says John assigned the job (2a above) | Licence hit, hearing called |
+
+These triggers are checked in the order the story reaches them. The early hearing (Chapter II or III) happens when any trigger that calls a hearing fires.
+
 ## The flow
 
 ```mermaid
