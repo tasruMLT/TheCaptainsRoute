@@ -255,15 +255,16 @@ const MISSIONS = [
       [1700, 1900, 1830, 1925, 175]
     ],
     gates: [
-      { line: [1440, 1460, 1760, 1625], r: 16, from: 0, until: 1, kind: "chain", hint: "A chain bars the cove - sink the raiders first" },
-      { line: [2272, 302, 2328, 698], r: 18, from: 0, until: 3, kind: "chain", hint: "The strait is chained while the flagship floats" },
-      { line: [2668, 1125, 2932, 1425], r: 18, from: 0, until: 3, kind: "chain", hint: "The strait is chained while the flagship floats" }
+      { line: [1482, 1482, 1718, 1604], r: 16, from: 0, until: 1, kind: "chain", hint: "A chain bars the cove - sink the raiders first" },
+      { line: [2280, 357, 2320, 640], r: 18, from: 0, until: 3, kind: "chain", hint: "The strait is chained while the flagship floats" },
+      { line: [2706, 1168, 2894, 1382], r: 18, from: 0, until: 3, kind: "chain", hint: "The strait is chained while the flagship floats" }
     ],
     hazards: [
       { kind: "island", x: 1700, y: 920, r: 34 },
       { kind: "island", x: 1930, y: 1220, r: 28 },
       { kind: "island", x: 2520, y: 420, r: 18 },
-      { kind: "island", x: 1560, y: 1760, r: 14 }
+      { kind: "island", x: 1560, y: 1760, r: 14 },
+      { kind: "island", x: 2910, y: 1200, r: 26, landmark: "abbey" } // the tidal rock with its abbey, in the south pass
     ],
     storms: 1,
     weather: ["whirlpool", "tempest"],
