@@ -7391,43 +7391,98 @@ function surfRing(shape, r) {
 
 // `detail`: how fine the ground mesh is; by default the quality level's
 // (set once when the island is made, never during play).
-// Mont Saint-Michel's abbey on the summit of its tidal rock: the granite walls
-// stepped up the rock, the church nave under its slate roof, the tower and the
-// tall spire with a gilded archangel on top. `base` is the summit's height.
-const abbeyStone = shared(mat(0x9a968e, { roughness: 0.9 }));
-const abbeySlate = shared(mat(0x4b5059, { roughness: 0.7 }));
+// Mont Saint-Michel's abbey on the summit of its tidal rock, built in a design
+// unit K (0.7 of the island radius): the lower and middle terraces with their
+// merlons and buttresses, the Merveille wall on the north side with its window
+// rows, the nave under its slate gable with buttresses and tall glass, the apse,
+// the crossing tower with pinnacles, and the spire with a gilded archangel.
+// `base` is the summit's height.
+const abbeyStone = shared(mat(0xa39f96, { roughness: 0.88 }));
+const abbeyDarkStone = shared(mat(0x7b766d, { roughness: 0.92 }));
+const abbeySlate = shared(mat(0x4a4f57, { roughness: 0.65 }));
+const abbeyGlass = shared(mat(0x1c2633, { roughness: 0.35, metalness: 0.1 }));
 
 function abbeyModel(r, base) {
   const g = new THREE.Group();
-  const block = (w, h, d, x, y, z, m = abbeyStone) => {
-    const b = mesh(new THREE.BoxGeometry(w * r, h * r, d * r), m);
-    b.position.set(x * r, base + (y + h / 2) * r, z * r);
+  const K = r * 0.7;
+  const at = (x, y, z) => new THREE.Vector3(x * K, base + y * K, z * K);
+  // a block whose bottom sits at y and whose footprint is w by d
+  const box = (w, h, d, x, y, z, m = abbeyStone) => {
+    const b = mesh(new THREE.BoxGeometry(w * K, h * K, d * K), m);
+    b.position.copy(at(x, y + h / 2, z));
     g.add(b);
     return b;
   };
-  block(0.9, 0.2, 0.6, 0, -0.05, 0); // the base walls on the rock
-  block(0.64, 0.3, 0.46, -0.1, 0.15, 0); // the stepped mass of the abbey
-  block(0.5, 0.36, 0.36, 0.08, 0.45, 0); // the church nave
-  // the gabled slate roof over the nave, its ridge running east-west
-  const gable = new THREE.Shape([new THREE.Vector2(-0.19 * r, 0), new THREE.Vector2(0.19 * r, 0), new THREE.Vector2(0, 0.2 * r)]);
-  const roofGeo = new THREE.ExtrudeGeometry(gable, { depth: 0.5 * r, bevelEnabled: false });
-  roofGeo.translate(0, 0, -0.25 * r);
-  const roof = mesh(roofGeo, abbeySlate);
-  roof.rotation.y = Math.PI / 2;
-  roof.position.set(0.08 * r, base + 0.81 * r, 0);
-  g.add(roof);
-  block(0.2, 0.42, 0.2, -0.24, 0.45, 0); // the tower at the west end
-  const spire = mesh(new THREE.ConeGeometry(0.1 * r, 0.7 * r, 8), abbeySlate);
-  spire.position.set(-0.24 * r, base + 0.87 * r + 0.35 * r, 0); // stands on the tower top (0.87 r)
-  g.add(spire);
-  const archangel = mesh(new THREE.SphereGeometry(0.035 * r, 10, 8), bronze);
-  archangel.position.set(-0.24 * r, base + 1.6 * r, 0); // at the spire tip
-  g.add(archangel);
-  for (const [x, z] of [[0.42, 0.27], [0.42, -0.27], [-0.42, 0.27], [-0.42, -0.27]]) {
-    const tower = mesh(new THREE.CylinderGeometry(0.05 * r, 0.06 * r, 0.34 * r, 8), abbeyStone);
-    tower.position.set(x * r, base + 0.1 * r, z * r);
-    g.add(tower);
+  const part = (geo, m, x, y, z, ry = 0) => {
+    const p = mesh(geo, m);
+    p.position.copy(at(x, y, z));
+    p.rotation.y = ry;
+    g.add(p);
+    return p;
+  };
+  // the terraces the abbey is built up on
+  box(1.12, 0.16, 0.8, -0.08, -0.02, 0, abbeyDarkStone); // lower terrace
+  box(0.96, 0.26, 0.66, -0.1, 0.14, 0); // middle terrace
+  box(0.8, 0.3, 0.44, -0.1, 0.4, 0); // the upper mass
+  // merlons along the outer edge of the lower terrace
+  const merlon = new THREE.BoxGeometry(0.05 * K, 0.08 * K, 0.04 * K);
+  for (let i = 0; i < 12; i++) {
+    const x = -0.55 + i * 0.09;
+    part(merlon, abbeyStone, x, 0.14 + 0.04, -0.37);
+    part(merlon, abbeyStone, x, 0.14 + 0.04, 0.37);
   }
+  // buttresses standing out from the middle terrace
+  const buttress = new THREE.BoxGeometry(0.06 * K, 0.24 * K, 0.06 * K);
+  for (const x of [-0.52, -0.3, 0.02, 0.26]) {
+    part(buttress, abbeyDarkStone, x, 0.14 + 0.13, -0.36);
+    part(buttress, abbeyDarkStone, x, 0.14 + 0.13, 0.36);
+  }
+  // the Merveille: the guest wing on the north side, with three rows of windows
+  box(0.5, 0.5, 0.2, -0.3, 0.14, -0.3);
+  const slit = new THREE.BoxGeometry(0.045 * K, 0.1 * K, 0.012 * K);
+  for (const y of [0.26, 0.4, 0.54]) {
+    for (const x of [-0.47, -0.37, -0.27, -0.17]) part(slit, abbeyGlass, x, y, -0.402);
+  }
+  // the nave under its slate gable, with buttresses and tall glass on both sides
+  box(0.62, 0.36, 0.3, -0.2, 0.7, 0);
+  const gable = new THREE.Shape([new THREE.Vector2(-0.17 * K, 0), new THREE.Vector2(0.17 * K, 0), new THREE.Vector2(0, 0.2 * K)]);
+  const roofGeo = new THREE.ExtrudeGeometry(gable, { depth: 0.64 * K, bevelEnabled: false });
+  roofGeo.translate(0, 0, -0.32 * K);
+  part(roofGeo, abbeySlate, -0.2, 1.06, 0, Math.PI / 2);
+  const nave = new THREE.BoxGeometry(0.035 * K, 0.22 * K, 0.012 * K);
+  const naveButtress = new THREE.BoxGeometry(0.05 * K, 0.3 * K, 0.05 * K);
+  for (const x of [-0.45, -0.31, -0.17]) {
+    part(nave, abbeyGlass, x, 0.78, 0.152);
+    part(nave, abbeyGlass, x, 0.78, -0.152);
+  }
+  for (const x of [-0.5, -0.36, -0.22, -0.08]) {
+    part(naveButtress, abbeyDarkStone, x, 0.7 + 0.15, 0.17);
+    part(naveButtress, abbeyDarkStone, x, 0.7 + 0.15, -0.17);
+  }
+  // the choir: a half-round apse at the east end, with its own cone roof
+  box(0.36, 0.36, 0.26, 0.29, 0.7, 0);
+  const apse = mesh(new THREE.CylinderGeometry(0.16 * K, 0.16 * K, 0.36 * K, 12, 1, false, 0, Math.PI), abbeyStone);
+  apse.position.copy(at(0.47, 0.7 + 0.18, 0));
+  g.add(apse);
+  const apseRoof = mesh(new THREE.ConeGeometry(0.16 * K, 0.22 * K, 12, 1, false, 0, Math.PI), abbeySlate);
+  apseRoof.position.copy(at(0.47, 1.06 + 0.11, 0));
+  g.add(apseRoof);
+  for (let i = 0; i < 5; i++) {
+    // glass round the apse, on its outer curve (the half-round faces east)
+    const a = 0.6 + i * 0.5;
+    part(slit, abbeyGlass, 0.47 + Math.sin(a) * 0.16, 0.8, Math.cos(a) * 0.16, a);
+  }
+  // the crossing tower, its slits, pinnacles and the spire
+  box(0.22, 0.46, 0.22, 0.12, 1.06, 0);
+  for (const y of [1.2, 1.36]) {
+    part(slit, abbeyGlass, 0.12 + 0.112, y, 0, Math.PI / 2);
+    part(slit, abbeyGlass, 0.12 - 0.112, y, 0, Math.PI / 2);
+  }
+  const pinnacle = new THREE.ConeGeometry(0.03 * K, 0.12 * K, 6);
+  for (const [x, z] of [[0.02, 0.1], [0.22, 0.1], [0.02, -0.1], [0.22, -0.1]]) part(pinnacle, abbeySlate, x, 1.52 + 0.06, z);
+  part(new THREE.ConeGeometry(0.1 * K, 0.7 * K, 8), abbeySlate, 0.12, 1.52 + 0.35, 0);
+  part(new THREE.SphereGeometry(0.035 * K, 12, 8), bronze, 0.12, 2.26, 0); // the gilded archangel
+  part(new THREE.BoxGeometry(0.01 * K, 0.08 * K, 0.01 * K), bronze, 0.12, 2.32, 0);
   return g;
 }
 
