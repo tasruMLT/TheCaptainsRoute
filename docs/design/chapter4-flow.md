@@ -34,3 +34,5 @@ flowchart TD
 ```
 
 An arrest in the fog runs makes the fight-or-settle choice more costly in the endings.
+
+**How it is shown.** The licence hearing is a full 3D scene. Crew testimony and the paperwork trail are shown inside it, through spoken lines and props. An arrest in the fog runs is a phone call or letter, not a repeated scene. See captain-failure-flow.md.

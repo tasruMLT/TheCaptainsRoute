@@ -28,6 +28,32 @@ John's licence can be hit in several ways. Disclosure by an arrested captain is 
 
 These triggers are checked in the order the story reaches them. The early hearing (Chapter II or III) happens when any trigger that calls a hearing fires.
 
+## What is shown in 3D, and what is told another way
+
+Not every failure or licence trigger is drawn as a 3D scene. Only the key moments get a full scene, so the story stays clear. The rest are told through a prop (a letter, the phone), a spoken line, or the ledger on John's screen. Nothing is shown as a text panel.
+
+**Drawn in 3D (key scenes)**
+
+| Moment | Why it is a scene |
+|---|---|
+| **A vessel capsizing** | It is a gameplay event: the physics and the rescue are the story. Crew are rescued, shown calmly. |
+| **A captain's arrest at the quay** | The first arrest is a turning point. The police wait on the quay and board calmly; nobody is hurt. |
+| **The sanctions cargo found (III.4)** | The crates in the hold, the police on the quay: the most important discovery in the story. |
+| **The licence hearing (IV.1)** | The hearing room, the witnesses and John's choice: the climax of the middle of the story. |
+| **Seen by the launch** | Already part of the dark run: the launch crossing and its lamp, drawn as the player sails. |
+
+**Told through props, voice or the ledger (no separate 3D scene)**
+
+| Event | How it is shown |
+|---|---|
+| Quay inspection result (II.1) | A letter from the harbour office, picked up and read as a prop |
+| Wreck investigation | A letter from the harbour board, a prop |
+| Captain's disclosure | A voice message or a letter, with John's prompt on Player 1's screen |
+| Crew testimony | Spoken in the hearing (IV.1), by the crew's own voices |
+| Paperwork trail | Papers shown as props in the hearing, with Kovacs's spoken answer |
+| Merchant complaint | A letter prop |
+| Later arrests (after the first) | A phone call or letter, with the ledger line; not a repeated scene |
+
 ## The flow
 
 ```mermaid

@@ -46,3 +46,5 @@ flowchart TD
 ```
 
 An arrest here changes the sequence only if Vespera discloses that John assigned the run: then the hearing moves to the start of Chapter III, and the coaster follows it. If she keeps silent, the hearing stays in Chapter IV.
+
+**How it is shown.** The capsize and the arrest on the second dark run are 3D scenes (the first arrest in the story is a key moment). The quay inspection's result is a letter prop. See captain-failure-flow.md.

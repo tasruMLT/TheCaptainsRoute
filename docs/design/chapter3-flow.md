@@ -36,3 +36,5 @@ flowchart TD
 ```
 
 The sanctions cargo can end in arrest at the quay. The hearing comes forward only if the captain discloses that John assigned the cargo.
+
+**How it is shown.** The sanctions cargo found at the quay is a full 3D scene, with the arrest if it happens. A capsize in winter seas is drawn as it happens. Later arrests and the merchant's complaint are letters or phone calls. See captain-failure-flow.md.

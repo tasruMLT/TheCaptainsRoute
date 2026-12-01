@@ -34,3 +34,5 @@ flowchart TD
 ```
 
 A capsize leads to the Lost Anchor; an arrest leads to the Quiet Hand. A clean run continues to the endings as planned.
+
+**How it is shown.** A capsize in the final run is drawn in 3D. An arrest is a short 3D scene at the quay, leading to the ending. See captain-failure-flow.md.

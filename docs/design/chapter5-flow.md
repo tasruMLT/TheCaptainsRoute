@@ -34,3 +34,5 @@ flowchart TD
 ```
 
 If Vespera is arrested here, her debt is revealed through the court papers, which the player reads as a prop. No visit is made, in keeping with the threats rule.
+
+**How it is shown.** If Vespera is arrested, the court papers are a prop the player reads. No separate 3D scene. See captain-failure-flow.md.
