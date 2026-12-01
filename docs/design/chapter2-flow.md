@@ -45,4 +45,4 @@ flowchart TD
   R1 -->|"No replacement"| CH3
 ```
 
-An arrest here changes the sequence: the hearing moves to the start of Chapter III, and the coaster follows it.
+An arrest here changes the sequence only if Vespera discloses that John assigned the run: then the hearing moves to the start of Chapter III, and the coaster follows it. If she keeps silent, the hearing stays in Chapter IV.

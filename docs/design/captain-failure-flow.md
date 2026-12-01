@@ -5,8 +5,9 @@
 ## The rules
 
 1. **Capsize.** A vessel can capsize only when hit (by a hazard such as ice or a heavy knock, or by a rocket or missile in a pirate attack). A capsize ends the job: the crew are rescued, the cargo is lost or recovered, the vessel is lost or raised for repair. Nobody dies.
-2. **Arrest.** A captain is arrested only when the launch or the harbour police catch the captain with illicit cargo. Arrest ends the job and takes the captain out of the story for a time.
-3. **John is liable.** Whoever was at the helm, the company's licence and John's liability follow the arrest or the capsize (the rule in the plan).
+2. **Arrest.** A captain is arrested when the launch or the harbour police catch the captain with illicit cargo. The arrest itself is random: it depends on the run, not on John's choices. Arrest ends the job and takes the captain out of the story for a time.
+2a. **Disclosure.** An arrested captain may tell the police that John assigned the illicit job. Only then does John's licence take a hit and the hearing follow. If the captain keeps silent, the arrest does not touch John's licence directly, and the captain takes the consequences alone.
+3. **John is liable only through disclosure.** After an arrest, John's licence is affected only if the captain discloses that John assigned the job. A capsize never touches John's licence directly; it hits the company's money.
 4. **Replacement.** John chooses a replacement captain from those he has hired. If none is available, the mission is reassigned, or the company sails without that run.
 5. **Story sequence.** An arrest can move a later story event forward. Such a move is recorded as a flag and shown in the chapter flow.
 
@@ -22,7 +23,9 @@ flowchart TD
   R1 -->|"Hire a replacement"| RETRY["Mission reassigned to the new captain"]
   R1 -->|"No replacement"| SKIP["Run dropped; loyalty of the captains changes"]
   O -->|"Captain arrested"| A1["Harbour police take the captain; cargo seized"]
-  A1 --> A2["John's licence: hearing called"]
+  A1 --> D{"DECISION: does the captain disclose John?"}
+  D -->|"Silent: the captain takes the consequences alone"| QUIET["John's licence untouched; the captain is out of the story"]
+  D -->|"Discloses John assigned the job"| A2["John's licence hit: hearing called"]
   A2 --> W{"Where in the story?"}
   W -->|"Chapter I"| NA["Not reachable: the worst is a warning (decided)"]
   W -->|"Chapter II or III"| EH["Early hearing: Chapter IV's hearing moves forward"]

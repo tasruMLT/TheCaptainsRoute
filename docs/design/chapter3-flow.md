@@ -35,4 +35,4 @@ flowchart TD
   EH --> CH4["Chapter IV, fight or settle, with the licence already suspended"]
 ```
 
-The sanctions cargo can end in arrest at the quay, which brings the hearing into the flow at once.
+The sanctions cargo can end in arrest at the quay. The hearing comes forward only if the captain discloses that John assigned the cargo.
