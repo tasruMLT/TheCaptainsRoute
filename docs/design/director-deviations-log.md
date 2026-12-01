@@ -16,6 +16,8 @@
 | 10 | Dialogue text | Story told in 3D | No dialogue text on screen | Agreed; to check on main |
 | 11 | Version | 2.140.5 (branch) | 2.143.0 on main | To confirm |
 
+| 12 | Failure events | All failure events drawn the same way | Only key moments in 3D: capsize, the first arrest at the quay (decided), the sanctions cargo found, the hearing, the launch sighting. The rest by props, voice or the ledger | Agreed |
+
 ## Open items
 
 - **Story title:** the owner will amend the title card; "Harbour Run" stays the game name.

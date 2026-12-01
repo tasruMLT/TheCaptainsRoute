@@ -37,7 +37,7 @@ Not every failure or licence trigger is drawn as a 3D scene. Only the key moment
 | Moment | Why it is a scene |
 |---|---|
 | **A vessel capsizing** | It is a gameplay event: the physics and the rescue are the story. Crew are rescued, shown calmly. |
-| **A captain's arrest at the quay** | The first arrest is a turning point. The police wait on the quay and board calmly; nobody is hurt. |
+| **A captain's arrest at the quay** | The first arrest in the story is a 3D scene (decided by the owner). It is a turning point: the police wait on the quay and board calmly; nobody is hurt. |
 | **The sanctions cargo found (III.4)** | The crates in the hold, the police on the quay: the most important discovery in the story. |
 | **The licence hearing (IV.1)** | The hearing room, the witnesses and John's choice: the climax of the middle of the story. |
 | **Seen by the launch** | Already part of the dark run: the launch crossing and its lamp, drawn as the player sails. |
