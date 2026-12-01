@@ -1,0 +1,51 @@
+# HARBOUR RUN: Captain Failure Flow
+
+*What happens when a captain does not finish the job: the vessel capsizes, or the captain is arrested. The rules here apply to every chapter's flow. British English. Rating 8+: no deaths; crew are rescued; arrests are shown through the police, the hearing and the paperwork.*
+
+## The rules
+
+1. **Capsize.** A vessel can capsize only when hit (by a hazard such as ice or a heavy knock, or by a rocket or missile in a pirate attack). A capsize ends the job: the crew are rescued, the cargo is lost or recovered, the vessel is lost or raised for repair. Nobody dies.
+2. **Arrest.** A captain is arrested only when the launch or the harbour police catch the captain with illicit cargo. Arrest ends the job and takes the captain out of the story for a time.
+3. **John is liable.** Whoever was at the helm, the company's licence and John's liability follow the arrest or the capsize (the rule in the plan).
+4. **Replacement.** John chooses a replacement captain from those he has hired. If none is available, the mission is reassigned, or the company sails without that run.
+5. **Story sequence.** An arrest can move a later story event forward. Such a move is recorded as a flag and shown in the chapter flow.
+
+## The flow
+
+```mermaid
+flowchart TD
+  J["Captain-run mission starts"] --> O{"Outcome"}
+  O -->|"Completed"| NEXT["Next scene, as planned"]
+  O -->|"Vessel capsizes (hit)"| C1["Crew rescued, no deaths; cargo lost or recovered"]
+  C1 --> C2["Vessel lost or raised for repair; company debt or repair cost"]
+  C2 --> R1{"DECISION: replacement captain"}
+  R1 -->|"Hire a replacement"| RETRY["Mission reassigned to the new captain"]
+  R1 -->|"No replacement"| SKIP["Run dropped; loyalty of the captains changes"]
+  O -->|"Captain arrested"| A1["Harbour police take the captain; cargo seized"]
+  A1 --> A2["John's licence: hearing called"]
+  A2 --> W{"Where in the story?"}
+  W -->|"Chapter I"| NA["Not reachable: the worst is a warning (decided)"]
+  W -->|"Chapter II or III"| EH["Early hearing: Chapter IV's hearing moves forward"]
+  W -->|"Chapter IV to VI"| LATE["Ending flags: caught path"]
+  EH --> R2{"DECISION: replacement captain"}
+  LATE --> R2
+  R2 --> NEXTSTORY["Story continues; the arrested captain's threads are handled by letter, not visit"]
+```
+
+## Which captain, which effect
+
+| Captain | Role | If arrested | If the vessel capsizes |
+|---|---|---|---|
+| Henrik | Legal tug captain | His legal jobs (II.2, III.1) pass to a replacement; his ultimatum (V.4) changes | The tow or coaster is lost; company debt |
+| Vespera | Dark-route captain | Her debt (V.2) comes out through court papers, not a visit; dark runs need a replacement | The dark run is lost; cargo and heat |
+| Kovacs | Paperwork | The paperwork passes to John; the hearing (IV.1) loses a witness | Not a captain at sea; not affected |
+| Lee Pryce | Deckhand | Not a captain; not affected | Rescued, shown calmly; off work if hurt |
+
+## Notes for each chapter
+
+- **Chapter I:** capsize is not reachable (no pirates, no hits that capsize), and arrest is not reachable (decided). The first dark run's failure is the heavy knock (see the flow).
+- **Chapter II:** the second dark run can be ended by capsize (a hit) or arrest (seen and boarded). An arrest of Vespera brings the early hearing into Chapter III.
+- **Chapter III:** the coaster in winter seas can capsize; the winter accident can capsize; the sanctions cargo can end in an arrest at the quay, which brings the early hearing in.
+- **Chapter IV:** the fog runs can end in arrest, which hardens the fight-or-settle choice.
+- **Chapter V:** Vespera's debt run (V.2) can end in arrest; her debt then comes out through court papers.
+- **Chapter VI:** the big cargo can capsize (Lost Anchor path) or end in arrest (Quiet Hand path).

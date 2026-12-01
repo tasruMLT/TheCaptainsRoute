@@ -24,3 +24,13 @@ flowchart TD
 | 2 | V.4 Henrik's ultimatum | Keep the legal business clean, or let Henrik go | Henrik's presence in Chapter VI, and the legal side of the endings |
 
 **Revealed here.** Vespera's debt (she owes the buyer for a boat lost early in her career, which is why she takes the dark runs). The owner of the grey ship (the buyer's company, through Moss's family).
+
+## Failure branches (captain not completing the job)
+
+```mermaid
+flowchart TD
+  M2["V.2 Vespera's debt (dark run)"] -->|"Arrest: her debt comes out through court papers, not a visit"| M3
+  M2 -->|"Capsize: rescued, cargo lost"| M3
+```
+
+If Vespera is arrested here, her debt is revealed through the court papers, which the player reads as a prop. No visit is made, in keeping with the threats rule.

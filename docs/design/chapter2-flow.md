@@ -33,3 +33,16 @@ flowchart TD
 | D | II.5 second dark run | Run it through the fork and the launch (as in Chapter I) | Coin and heat, or the licence if caught |
 
 **Dream (optional clue).** The Knights galley dream comes the night after the grey hull sighting. It is playable. Its clue, a pencilled chart of the grey ship's channel, makes the Chapter III grey ship mission easier and quicker. The mission can always be solved without it.
+
+## Failure branches (captain not completing the job)
+
+```mermaid
+flowchart TD
+  M5["II.5 Second dark run (Vespera)"] -->|"Hit: vessel capsizes, crew rescued, cargo lost"| R1{"DECISION: replacement captain"}
+  M5 -->|"Seen and boarded: Vespera arrested"| EH["Early hearing: Chapter III opens with IV.1"]
+  EH --> CH3["Chapter III, with the hearing first"]
+  R1 -->|"Hire a replacement"| M5
+  R1 -->|"No replacement"| CH3
+```
+
+An arrest here changes the sequence: the hearing moves to the start of Chapter III, and the coaster follows it.

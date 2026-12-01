@@ -24,3 +24,13 @@ flowchart TD
 | 1 | IV.1 hearing | Who speaks for John, and the paperwork | Licence outcome |
 | 2 | IV.2 the way out | Settle, fight or go fully dark | Bank debt, heat, and the legal business |
 | 3 | IV.3 fog runs | Clean run or caught | Licence and heat for Chapter V |
+
+## Failure branches (captain not completing the job)
+
+```mermaid
+flowchart TD
+  M3["IV.3 The fog runs (dark runs)"] -->|"Capsize: rescued, cargo lost"| CH5["Chapter V"]
+  M3 -->|"Arrest: hearing hardens, the fight choice costs more"| CH5
+```
+
+An arrest in the fog runs makes the fight-or-settle choice more costly in the endings.

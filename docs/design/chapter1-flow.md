@@ -43,3 +43,15 @@ flowchart TD
 | 5 | Scene 8, the launch | Hold back / Push on | Heat and the licence if seen |
 
 The first tow (Scene 6) and the dark run's outcomes (scrape, heavy knock, landing) don't change the route. They set hull damage, crew wellbeing and the ledger, and every branch reaches Scene 9.
+
+## Failure branches (captain not completing the job)
+
+```mermaid
+flowchart TD
+  S6["Scene 6: First tow (Henrik)"] -->|"Grounded: hull damage, Henrik's loyalty down"| S7
+  S8["Scene 8: Dark run (Vespera)"] -->|"Heavy knock: Lee hurt, Vespera brings her in, run ends"| S9
+  S8 -->|"Arrest: not reachable in Chapter I (decided)"| S9
+  S8 -->|"Capsize: not reachable in Chapter I"| S9
+```
+
+The first tow and the first dark run can end badly without changing the route. See captain-failure-flow.md for the rules.

@@ -24,3 +24,15 @@ flowchart TD
 | 3 | III.4 the sanctions cargo | Warn and turn back, say nothing, or try to unload before the quay | Whether John is caught, and the merchant's word at the hearing |
 
 **Notes.** Lee's injury in III.3 is shown calmly and does not change the route. The sanctions cargo is not illicit for the merchant: the company is liable whoever was at the helm. The grey ship's owner is still hidden at the end of III.5.
+
+## Failure branches (captain not completing the job)
+
+```mermaid
+flowchart TD
+  M1["III.1 The coaster in winter seas (Henrik)"] -->|"Capsize: coaster lost, company debt"| M2
+  M3["III.3 Winter accident (dark run)"] -->|"Capsize: rescued, cargo lost"| M4
+  M4["III.4 The sanctions cargo"] -->|"Arrest at the quay: licence suspended"| EH["Early hearing: IV.1 with a suspended licence"]
+  EH --> CH4["Chapter IV, fight or settle, with the licence already suspended"]
+```
+
+The sanctions cargo can end in arrest at the quay, which brings the hearing into the flow at once.

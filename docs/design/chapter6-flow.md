@@ -23,3 +23,14 @@ flowchart TD
 | 2 | Endings | The flags built across Chapters I to VI | Which of the four endings is shown |
 
 **Revealed here.** The warehouse company's owner: a local businessman who also sits on the harbour board, behind a shell company.
+
+## Failure branches (captain not completing the job)
+
+```mermaid
+flowchart TD
+  M1["VI.1 The big cargo in a bad tide"] -->|"Capsize: cargo lost, company ruined"| LA["Lost Anchor path"]
+  M1 -->|"Arrest: caught with cargo"| QH["Quiet Hand path"]
+  M1 -->|"Completed"| M2["VI.2 The warehouse company's owner"]
+```
+
+A capsize leads to the Lost Anchor; an arrest leads to the Quiet Hand. A clean run continues to the endings as planned.
