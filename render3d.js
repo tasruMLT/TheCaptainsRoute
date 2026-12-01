@@ -19963,21 +19963,26 @@ function missionGate(gate) {
     });
     every(length / 4, (x) => g.add(cylinder(2, 2.4, 20, bark, x, 6, 0, 8)));
   } else if (gate.kind === "chain") {
+    // Sized to the liner (98 units, about 300 m): links about 3 m long, floats
+    // about 5 m across, posts on the banks about 12 m high.
     const iron = mat(0x3a3d42, { metalness: 0.7, roughness: 0.45 });
-    every(9, (x) => {
-      const link = mesh(new THREE.TorusGeometry(4, 1.1, 6, 12), iron);
-      link.position.set(x, 3, 0);
-      link.scale.x = 1.5;
-      link.rotation.x = (Math.round(x / 9) % 2) * (Math.PI / 2);
-      g.add(link);
+    const link = new THREE.TorusGeometry(0.9, 0.3, 6, 10);
+    every(2.2, (x) => {
+      const l = mesh(link, iron);
+      l.position.set(x, 1, 0);
+      l.scale.x = 1.4;
+      l.rotation.x = (Math.round(x / 2.2) % 2) * (Math.PI / 2);
+      g.add(l);
     });
-    every(46, (x) => {
-      const cask = cylinder(5, 5, 11, mat(0x7a2e22, { roughness: 0.8 }), x, 1, 0, 12);
+    const floatMat = mat(0x7a2e22, { roughness: 0.8 });
+    every(14, (x) => {
+      const cask = cylinder(1.6, 1.6, 3.6, floatMat, x, 0.6, 0, 12);
       cask.rotation.z = Math.PI / 2;
       g.add(cask);
     });
+    const stone = mat(0x726a5c, { roughness: 0.95 });
     for (const side of [-1, 1]) {
-      g.add(cylinder(11, 15, 40, mat(0x726a5c, { roughness: 0.95 }), side * (length / 2 + 6), 14, 0, 10));
+      g.add(cylinder(2.2, 2.6, 7, stone, side * length / 2, 3.5, 0, 10));
     }
   } else if (gate.kind === "lava") {
     const crust = mat(0x1c1210, { roughness: 0.9, flatShading: true });
