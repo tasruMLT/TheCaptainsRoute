@@ -263,7 +263,8 @@ const MISSIONS = [
       { kind: "island", x: 1700, y: 920, r: 34 },
       { kind: "island", x: 1930, y: 1220, r: 28 },
       { kind: "island", x: 2520, y: 420, r: 18 },
-      { kind: "island", x: 1560, y: 1760, r: 14 }
+      { kind: "island", x: 1560, y: 1760, r: 14 },
+      { kind: "island", x: 2910, y: 1200, r: 26, landmark: "abbey" } // the tidal rock with its abbey, in the south pass
     ],
     storms: 1,
     weather: ["whirlpool", "tempest"],

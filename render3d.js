@@ -7391,7 +7391,47 @@ function surfRing(shape, r) {
 
 // `detail`: how fine the ground mesh is; by default the quality level's
 // (set once when the island is made, never during play).
-function islandModel(r, mountain = false, detail = QUALITY_LEVELS[perf.level].terrain) {
+// Mont Saint-Michel's abbey on the summit of its tidal rock: the granite walls
+// stepped up the rock, the church nave under its slate roof, the tower and the
+// tall spire with a gilded archangel on top. `base` is the summit's height.
+const abbeyStone = shared(mat(0x9a968e, { roughness: 0.9 }));
+const abbeySlate = shared(mat(0x4b5059, { roughness: 0.7 }));
+
+function abbeyModel(r, base) {
+  const g = new THREE.Group();
+  const block = (w, h, d, x, y, z, m = abbeyStone) => {
+    const b = mesh(new THREE.BoxGeometry(w * r, h * r, d * r), m);
+    b.position.set(x * r, base + (y + h / 2) * r, z * r);
+    g.add(b);
+    return b;
+  };
+  block(0.9, 0.2, 0.6, 0, -0.05, 0); // the base walls on the rock
+  block(0.64, 0.3, 0.46, -0.1, 0.15, 0); // the stepped mass of the abbey
+  block(0.5, 0.36, 0.36, 0.08, 0.45, 0); // the church nave
+  // the gabled slate roof over the nave, its ridge running east-west
+  const gable = new THREE.Shape([new THREE.Vector2(-0.19 * r, 0), new THREE.Vector2(0.19 * r, 0), new THREE.Vector2(0, 0.2 * r)]);
+  const roofGeo = new THREE.ExtrudeGeometry(gable, { depth: 0.5 * r, bevelEnabled: false });
+  roofGeo.translate(0, 0, -0.25 * r);
+  const roof = mesh(roofGeo, abbeySlate);
+  roof.rotation.y = Math.PI / 2;
+  roof.position.set(0.08 * r, base + 0.81 * r, 0);
+  g.add(roof);
+  block(0.2, 0.42, 0.2, -0.24, 0.45, 0); // the tower at the west end
+  const spire = mesh(new THREE.ConeGeometry(0.1 * r, 0.7 * r, 8), abbeySlate);
+  spire.position.set(-0.24 * r, base + 0.87 * r + 0.35 * r, 0); // stands on the tower top (0.87 r)
+  g.add(spire);
+  const archangel = mesh(new THREE.SphereGeometry(0.035 * r, 10, 8), bronze);
+  archangel.position.set(-0.24 * r, base + 1.6 * r, 0); // at the spire tip
+  g.add(archangel);
+  for (const [x, z] of [[0.42, 0.27], [0.42, -0.27], [-0.42, 0.27], [-0.42, -0.27]]) {
+    const tower = mesh(new THREE.CylinderGeometry(0.05 * r, 0.06 * r, 0.34 * r, 8), abbeyStone);
+    tower.position.set(x * r, base + 0.1 * r, z * r);
+    g.add(tower);
+  }
+  return g;
+}
+
+function islandModel(r, mountain = false, detail = QUALITY_LEVELS[perf.level].terrain, landmark = null) {
   const g = new THREE.Group();
   const seed = Math.random() * 100;
   const { ground, shape } = islandTerrain(r, mountain, seed, detail);
@@ -7405,7 +7445,8 @@ function islandModel(r, mountain = false, detail = QUALITY_LEVELS[perf.level].te
     rock.rotation.set(Math.random() * 3, Math.random() * 3, 0);
     g.add(rock);
   }
-  if (r < 120) {
+  if (landmark === "abbey") g.add(abbeyModel(r, shape.height(0, 0)));
+  if (r < 120 && !landmark) {
     const palms = 2 + Math.floor(Math.random() * 3);
     for (let i = 0; i < palms; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -7593,7 +7634,7 @@ function createHazard(hz) {
   const root = new THREE.Group();
   const o = { root, kind: hz.kind };
   if (hz.kind === "island") {
-    root.add(islandModel(hz.r));
+    root.add(islandModel(hz.r, false, undefined, hz.landmark));
     root.traverse((c) => {
       if (c.userData.palm) c.visible = !game.polar;
     });
