@@ -29,9 +29,19 @@ http
       res.end("Bad request");
       return;
     }
-    if (!file.startsWith(root)) {
+    // Stay inside the game folder. The separator matters: a sibling folder
+    // such as "TheCaptainsRoute-old" starts with the same text as root.
+    const inside = file === root || file.startsWith(root + path.sep);
+    // Never serve dot-files or dot-folders (.git, .vscode, .env and the like).
+    const hidden = path.relative(root, file).split(path.sep).some((part) => part.startsWith("."));
+    if (!inside || hidden) {
       res.writeHead(403);
       res.end("Forbidden");
+      return;
+    }
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.writeHead(405, { Allow: "GET, HEAD" });
+      res.end("Method not allowed");
       return;
     }
     if (file.endsWith(path.sep)) file = path.join(file, "index.html");
